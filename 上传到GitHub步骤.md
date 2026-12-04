@@ -25,7 +25,7 @@
 #  把下面这行里的「你的用户名」和「仓库名」换成第一步里用的，
 #  然后整行复制到 PowerShell 执行：
 
-cd "C:\Users\Tim\WorkBuddy\2026-11-27-21-01-36\github-upload"
+cd "D:\桌面\班级早读自习大屏-GitHub版"
 git remote add origin https://github.com/你的用户名/class-reading-board.git
 git push -u origin main
 
@@ -44,8 +44,8 @@ git push -u origin main
 #  1. 打开你的仓库页面 → 右边栏点 "Releases" → "Create a new release"
 #  2. Tag 填 v1.0（任意版本号），Title 填 v1.0
 #  3. 滚到最下面 "Upload assets"，把这两个文件拖进去：
-#        C:\Users\Tim\WorkBuddy\2026-11-27-21-01-36\github-upload\releases\早读桥接.exe
-#        C:\Users\Tim\WorkBuddy\2026-11-27-21-01-36\github-upload\releases\早读桥接-调试.exe
+#        D:\桌面\班级早读自习大屏-GitHub版\releases\早读桥接.exe
+#        D:\桌面\班级早读自习大屏-GitHub版\releases\早读桥接-调试.exe
 #  4. 勾 "Set as a pre-release"（或正式版，看你）
 #  5. 点 Publish release
 #
@@ -66,4 +66,10 @@ git push -u origin main
 #    GitHub 仓库页面 → Settings → General → Danger Zone
 #    → Change visibility → Private
 #  （注意：改成私有后 Netlify 需要重新授权一次）
+# ============================================================
+
+
+# ============================================================
+#  提示：这个文件夹里已经配好了 git 仓库和首次提交，
+#  所以第二步只需要加 remote + push 两条命令，不用再 init/add/commit。
 # ============================================================
