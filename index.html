@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>班级早读自习激励大屏</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <!-- ============ HEADER ============ -->
+  <header class="hdr">
+    <div class="brand">
+      <span class="logo">🌿</span>
+      <div>
+        <h1 id="hdTitle">班级早读自习激励大屏</h1>
+        <div class="sub" id="hdSub">七年级7班 · 加载中…</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-v="tree"><span class="em">🌳</span>早读种树</button>
+      <button class="tab" data-v="sky"><span class="em">✨</span>自习星空</button>
+      <button class="tab" data-v="task"><span class="em">📋</span>任务点名</button>
+      <button class="tab" data-v="forest"><span class="em">🌲</span>班级小树林</button>
+    </nav>
+    <div class="hdr-right">
+      <span class="src-badge off" id="micSource">麦克风未开</span>
+      <button class="btn line" id="btnHelp" title="使用教程"><span>📖</span>教程</button>
+      <button class="btn line" id="btnBig"><span>🖥️</span>大屏模式</button>
+      <button class="btn line" id="btnLogout" title="退出登录"><span>🚪</span>退出</button>
+      <button class="btn green" id="btnSet"><span>⚙️</span>设置</button>
+    </div>
+  </header>
+
+  <!-- ============ 班级切换条 ============ -->
+  <div class="classbar" id="classBar"></div>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="v-set">
+    <div class="card">
+      <div class="card-h">
+        <div class="ttl"><span>⚙️</span>设置</div>
+        <div class="right"><button class="btn green" id="btnBack">← 返回</button></div>
+      </div>
+
+      <div class="setrow">
+        <div class="sw on" id="swSound"><i></i></div>
+        <div>
+          <div class="tt">过关 / 奖励提示音</div>
+          <div class="ds">使用浏览器内置合成音，不加载额外文件</div>
+        </div>
+        <button class="btn line sm" id="btnTestSound" style="margin-left:auto">🔊 试听音效</button>
+      </div>
+      <div class="hr"></div>
+
+      <div class="setrow">
+        <div class="sw on" id="swLowLat"><i></i></div>
+        <div>
+          <div class="tt">低延迟采集模式</div>
+          <div class="ds">关闭浏览器的回声消除与降噪处理链，音量条响应更快。教室嘈杂时可关掉。</div>
+        </div>
+      </div>
+      <div class="hint">开关切换后需重新开启麦克风才生效。</div>
+      <div class="hr"></div>
+
+      <div class="slide"><label>音量目标值</label><input type="range" id="sTarget" min="10" max="95" step="1"><span class="v" id="vTarget">41</span></div>
+      <div class="hint">早读音量 ≥ 目标值且 ≤ 90 时才累计成长点；刻意嘶吼喊读（&gt; 90）不会累计，引导科学大声朗读。</div>
+      <div class="slide"><label>自习安静线</label><input type="range" id="sQuiet" min="5" max="70" step="1"><span class="v" id="vQuiet">45</span></div>
+      <div class="slide"><label>树林灵敏度</label><input type="range" id="sSens" min="10" max="100" step="1"><span class="v" id="vSens">55</span></div>
+      <div class="slide"><label>班级名称</label><input class="inp" id="sClass" style="flex:1;max-width:280px" placeholder="留空则不显示班级名"></div>
+      <div class="hr"></div>
+
+      <div class="card-h" style="margin-bottom:8px">
+        <div class="ttl"><span>📋</span>学生名单</div>
+        <div class="sub" id="rosterCount">共 0 人，三个模块共享</div>
+      </div>
+      <div class="hint" style="margin-bottom:6px">批量粘贴名单</div>
+      <textarea class="inp" id="rosterArea" placeholder="每行一个姓名，或“学号 姓名”，例如：&#10;01 张三&#10;02 李四&#10;王五"></textarea>
+      <div class="hint">支持空格、逗号、制表符分隔：一行一人。</div>
+      <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
+        <button class="btn green" id="btnImport">⬆️ 导入（覆盖）</button>
+        <button class="btn line" id="btnAppend">＋ 添加</button>
+        <button class="btn red" id="btnClear">🗑 一键清空</button>
+      </div>
+      <div class="hr"></div>
+      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+        <input class="inp" id="rosterOne" style="flex:1;min-width:200px" placeholder="单个添加：姓名 或 学号 姓名">
+        <button class="btn blue" id="btnAddOne">＋ 添加</button>
+      </div>
+      <div class="roster" id="rosterBox"></div>
+      <div class="hr"></div>
+
+      <div class="card-h" style="margin-bottom:8px">
+        <div class="ttl"><span>☁️</span>云端数据</div>
+        <div class="sub" id="cloudState">本地模式</div>
+      </div>
+      <div class="hint">登录后数据会存到云端，换台电脑打开也能接着用。不登录也能正常用，只是数据只保存在这台电脑上。</div>
+      <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
+        <button class="btn blue" id="btnCloudLogin">🔑 登录 / 注册云端</button>
+        <button class="btn line" id="btnCloudLogout" style="display:none">🚪 退出云端登录</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TREE ============ -->
+  <section class="view on" id="v-tree">
+    <div class="meter" id="meterTree">
+      <button class="mic-btn live" id="micTree"><span class="dot"></span><span id="micTreeTxt">关闭麦克风</span></button>
+      <div class="bar"><i id="barFillT"></i><span class="peak" id="peakT"></span><span class="mark" id="markT"></span></div>
+      <div class="rd" id="readT">音量 0 · -- dB · 目标 41</div>
+      <span class="pill on" id="pillT">正在采集</span>
+      <button class="btn green sm" id="treeToggle">▶ 开始早读</button>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="ttl"><span>🌳</span>今日小树成长</div>
+        <div class="sub">读得越响亮，树长得越快</div>
+        <div class="right"><span class="pill on" id="treeState">成长中</span></div>
+      </div>
+      <div class="stage">
+        <canvas id="cvTree" width="1280" height="560"></canvas>
+        <div id="treeBubble"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">今日累计成长点</div><div class="v green" id="stPoints">0</div></div>
+        <div class="stat"><div class="k">连续达标（秒）</div><div class="v blue" id="stHold">0</div></div>
+        <div class="stat"><div class="k">当前阶段</div><div class="v" id="stStage">种子</div></div>
+        <div class="stat"><div class="k">距离开花结果</div><div class="v red" id="stLeft">150</div></div>
+        <div class="stat"><div class="k">本次早读时长</div><div class="v" id="treeElapsed">00:00</div></div>
+      </div>
+      <div class="rules">规则：音量 ≥ 目标值且 ≤ 90 时每秒 +1 成长点；中途掉出目标则停止积累；超过 90 会提示“声音太吵哦”。</div>
+    </div>
+  </section>
+
+  <!-- ============ SKY ============ -->
+  <section class="view" id="v-sky">
+    <div class="meter" id="meterSky">
+      <button class="mic-btn live" id="micSky"><span class="dot"></span><span id="micSkyTxt">关闭麦克风</span></button>
+      <div class="bar"><i id="barFillS"></i><span class="peak" id="peakS"></span><span class="mark" id="markS"></span></div>
+      <div class="rd" id="readS">音量 0 · -- dB · 安静线 45</div>
+      <span class="pill off" id="skyPill">未开始</span>
+    </div>
+
+    <div class="sky-grid">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-h">
+          <div class="ttl"><span>✨</span>自习星空</div>
+          <div class="sub">越安静，星空越美</div>
+        </div>
+        <div class="stage">
+          <canvas id="cvSky" width="1280" height="720"></canvas>
+          <div id="skyBubble"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="card-h" style="margin-bottom:6px">
+          <div class="ttl"><span>⏱️</span>今日安静时间</div>
+          <div class="right"><button class="btn green" id="skyToggle">▶ 开始自习</button></div>
+        </div>
+        <div class="big-time" id="skyTime">00:00</div>
+        <div class="hint" style="margin-top:2px">喧闹损失：<b id="skyLoss">0</b> 秒</div>
+        <div class="sky-session">
+          <div class="ss-box">
+            <div class="ss-k">本次自习时长</div>
+            <div class="ss-v" id="skyElapsed">00:00</div>
+          </div>
+          <div class="ss-tip">点「开始自习」后才计时；关闭浏览器后重新打开，会自动结算到关闭前的真实时刻，不会凭空多出时间。</div>
+        </div>
+        <div style="margin-top:16px">
+          <div class="unlock" id="ul1"><span class="ic">🔒</span><div><div class="t">星星数量升级</div><div class="d">安静满 10 分钟</div></div><div class="prog">00:00 / 10:00</div></div>
+          <div class="unlock" id="ul2"><span class="ic">🔒</span><div><div class="t">银河特效</div><div class="d">安静满 20 分钟</div></div><div class="prog">00:00 / 20:00</div></div>
+          <div class="unlock" id="ul3"><span class="ic">🔒</span><div><div class="t">极光特效</div><div class="d">安静满 30 分钟</div></div><div class="prog">00:00 / 30:00</div></div>
+        </div>
+        <div class="hr"></div>
+        <div class="hint" id="skyStatus">当前：未开始。点「开始自习」后开始累计安静时间。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TASK ============ -->
+  <section class="view" id="v-task">
+    <div class="card">
+      <div class="card-h">
+        <div class="ttl"><span>📅</span>选择日期</div>
+        <div class="sub">保留最近 7 天</div>
+      </div>
+      <div class="datechips" id="dateChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="ttl"><span>📝</span>早读任务点名</div>
+        <div class="sub">背完 / 读完后，点学生名字打勾</div>
+      </div>
+
+      <div class="taskhow">
+        <div class="th-step"><i>1</i><span>写下任务名、选类型</span></div>
+        <div class="th-step"><i>2</i><span>点学生名字 <b>打勾</b> = 已完成</span></div>
+        <div class="th-step"><i>3</i><span>随机点名抽查、导出记录</span></div>
+      </div>
+
+      <div class="taskbar">
+        <input class="inp grow" id="taskName" placeholder="任务名称，例如：背诵《劝学》第一段">
+        <select class="inp" id="taskType">
+          <option value="背诵">📖 背诵</option>
+          <option value="朗读">🔊 朗读</option>
+          <option value="默写">✍️ 默写</option>
+          <option value="英语朗读">🔤 英语朗读</option>
+          <option value="课文朗读">📜 课文朗读</option>
+          <option value="公式背诵">🧮 公式背诵</option>
+        </select>
+        <button class="btn green" id="btnNewTask">＋ 新建任务</button>
+      </div>
+      <div class="hr"></div>
+      <div class="taskbar">
+        <button class="btn line" id="btnAllPass">✅ 全部标为完成</button>
+        <button class="btn line" id="btnReset">↺ 全部清空</button>
+        <button class="btn blue" id="btnExport">⬇️ 导出记录（CSV）</button>
+        <span class="hint" style="margin:0">当前日期：<b id="taskCur">今天</b>（点上面的日期可切换）</span>
+      </div>
+      <div id="taskList"></div>
+    </div>
+  </section>
+
+  <!-- ============ FOREST ============ -->
+  <section class="view" id="v-forest">
+    <div class="ftbar">
+      <button class="btn green" id="fMode">📖 自习模式</button>
+      <button class="btn red" id="fStop"><span>■</span>停止监听</button>
+      <button class="btn line" id="fSim">🔊 模拟测试</button>
+      <button class="btn green" id="fFeed">🌱 投放养料</button>
+      <button class="btn green" id="fSens">🔧 灵敏度</button>
+      <button class="btn green" id="fData">💾 数据管理</button>
+      <button class="btn red" id="fReset">🔄 重置森林</button>
+    </div>
+    <div class="forest">
+      <canvas id="cvForest" width="1280" height="700"></canvas>
+      <div id="forestBubble"></div>
+    </div>
+    <div class="fbar">
+      <div class="fi">森林繁荣度: <b id="fScore">0</b></div>
+      <div class="fi">树木: <b id="fCount">0</b> 棵</div>
+      <input type="range" class="sl" id="fVol" min="0" max="100" value="0" title="音量">
+      <div class="st" id="fStatus">🌱 生长中...</div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ SIGNATURE ============ -->
+<div class="sig">由温州市实验中学教育集团府东分校2026级7班陈奕铠制作</div>
+
+<!-- ============ MODALS ============ -->
+<div class="mask" id="maskPick">
+  <div class="modal" style="max-width:420px">
+    <div class="pickcard">
+      <div style="font-size:.82em;color:var(--muted);font-weight:800;margin-bottom:8px">🎲 随机点名 · 该谁背了</div>
+      <div class="who" id="pickName">—</div>
+      <div class="sub" id="pickSub"></div>
+    </div>
+    <div style="display:flex;gap:9px;justify-content:center;flex-wrap:wrap">
+      <button class="btn line" id="pickAgain">🎲 再抽一位</button>
+      <button class="btn green" id="pickClose">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="maskSens">
+  <div class="modal" style="max-width:440px">
+    <h3><span>🔧</span>灵敏度调节</h3>
+    <p class="hint" style="margin-bottom:12px">灵敏度越高，树林越容易察觉吵闹；灵敏度越低，森林越"宽容"。</p>
+    <div class="slide"><label>灵敏度</label><input type="range" id="sensRange" min="10" max="100" step="1"><span class="v" id="sensVal">55</span></div>
+    <div class="hint">超过阈值的音量会让小树"被吓到"，生长暂停。</div>
+    <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:18px">
+      <button class="btn green" id="sensSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="maskData">
+  <div class="modal">
+    <h3><span>💾</span>数据管理</h3>
+    <div class="hint" style="margin-bottom:10px">每位同学对应一棵小树，可单独调整生长值或移除。</div>
+    <div id="dataList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px"></div>
+    <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:18px">
+      <button class="btn green" id="dataClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 登录 / 注册 ============ -->
+<div class="mask" id="maskAuth">
+  <div class="modal" style="max-width:400px">
+    <h3><span>🔐</span>登录云端</h3>
+    <p class="hint" style="margin-bottom:14px">登录后可保存多个班级，数据在任意设备同步。</p>
+    <div class="slide" style="padding:6px 0"><label>邮箱</label><input class="inp" id="authEmail" type="email" placeholder="teacher@example.com" style="flex:1"></div>
+    <div class="slide" style="padding:6px 0"><label>密码</label><input class="inp" id="authPass" type="password" placeholder="至少 6 位" style="flex:1"></div>
+    <div id="authMsg" class="hint" style="color:var(--red);margin:8px 0 0"></div>
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn green" id="authSignIn" style="flex:1">登录</button>
+      <button class="btn line" id="authSignUp" style="flex:1">注册新账号</button>
+    </div>
+    <div class="hr"></div>
+    <button class="btn line sm" id="authSkip" style="width:100%">先不登录，仅使用本机数据</button>
+  </div>
+</div>
+
+<!-- ============ 班级管理 ============ -->
+<div class="mask" id="maskClsMgr">
+  <div class="modal">
+    <h3><span>🏫</span>班级管理</h3>
+    <div class="hint" style="margin-bottom:12px">每个班级拥有独立的名单、任务记录和成长数据。</div>
+    <div id="clsMgrList"></div>
+    <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:18px">
+      <button class="btn green" id="clsMgrClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 使用教程 ============ -->
+<div class="mask" id="maskHelp">
+  <div class="modal helpmodal">
+    <h3><span>📖</span>使用教程</h3>
+
+    <ol class="helpsteps">
+      <li><b>选班级</b> —— 顶部班级条点一下就能切换</li>
+      <li><b>开麦克风</b> —— 页头点「麦克风」，说话声音会驱动画面</li>
+      <li><b>早读</b> —— 点「开始」，全班安静就种树，声音超阈值树会「被吓到」</li>
+      <li><b>自习</b> —— 切到「自习星空」，按开始/结束计时</li>
+      <li><b>大屏</b> —— 点右上角「🖥️ 大屏模式」全屏展示</li>
+    </ol>
+
+    <div class="helpcontact">
+      <div class="helpcontact-lb">若要安装依赖，请联系</div>
+      <div class="helpcontact-name">26级7班 陈奕铠</div>
+    </div>
+
+    <div class="helprow">
+      <label class="helpdont"><input type="checkbox" id="helpDontShow">下次打开不再自动提示</label>
+      <button class="btn green" id="helpClose">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 提示条 ============ -->
+<div class="appToast" id="appToast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/app.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</body>
+</html>

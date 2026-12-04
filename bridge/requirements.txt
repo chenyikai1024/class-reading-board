@@ -1,0 +1,7 @@
+numpy>=1.21
+sounddevice>=0.4.6
+websockets>=11.0
+
+# 可选：系统托盘图标（没装也能正常跑，只是没有托盘图标）
+pystray>=0.19
+pillow>=9.0

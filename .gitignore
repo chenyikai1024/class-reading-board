@@ -1,0 +1,40 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ── PyInstaller 构建产物 ──
+bridge/build/
+bridge/dist/
+*.spec
+
+# ── 桥接运行时的临时文件 ──
+bridge.log
+.bridge.lock
+autostart_asked.flag
+*.log
+
+# ── 系统垃圾文件 ──
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# ── 编辑器 ──
+.vscode/
+.idea/
+*.swp
+
+# ── 本地个人配置（不要提交）──
+supabase-config.local.js
+.env
+.env.local
+
+# ── 编译好的 exe（46MB，放 GitHub Releases，不进仓库）──
+releases/
+*.exe
+
+# ── 过程截图（正式截图放在 docs/images/）──
+shots/
