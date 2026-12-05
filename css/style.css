@@ -253,11 +253,151 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
 .fbar .st{font-weight:800;font-size:.92em;white-space:nowrap}
 .ftbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
 
+/* ---------- 本机信息框 ---------- */
+.dev-box{
+  background:#f6f8fb;border:1px solid var(--line);border-radius:11px;
+  padding:12px 14px;font-size:.82em;line-height:1.9;
+}
+.dev-row{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.dev-row span{color:var(--muted);font-weight:700;min-width:78px}
+.dev-row b{font-weight:800;color:var(--ink2);word-break:break-all}
+.dev-row b.mono{font-family:ui-monospace,Consolas,monospace;font-size:.94em}
+
+/* ---------- 登录全屏页 ---------- */
+/* 之前那个小弹窗只有 400px 宽，在大屏上又小又挤，
+   老师想一边登录一边看主界面都做不到。现在整屏铺开。 */
+.authfull{padding:0;place-items:stretch;overflow:auto}
+.authbg{
+  position:fixed;inset:0;z-index:-1;
+  background:
+    radial-gradient(1100px 620px at 12% 8%,  rgba(16,185,129,.24), transparent 62%),
+    radial-gradient(900px 560px at 88% 92%, rgba(59,130,246,.22), transparent 60%),
+    linear-gradient(160deg,#0f172a,#134e3a 55%,#0b3b2c);
+}
+.authwrap{
+  min-height:100vh;
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr);
+  align-items:center;gap:40px;
+  padding:40px clamp(24px,5vw,72px);
+}
+/* 左：介绍 */
+.authintro{color:#e2e8f0;max-width:640px}
+.ai-mark{font-size:52px;line-height:1;margin-bottom:14px}
+.authintro h1{font-size:clamp(26px,3.4vw,44px);font-weight:900;letter-spacing:.5px;color:#fff;margin-bottom:14px}
+.ai-lead{font-size:clamp(14px,1.15vw,18px);line-height:1.8;color:#cbd5e1;margin-bottom:26px;max-width:560px}
+.ai-list{list-style:none;display:grid;gap:11px}
+.ai-list li{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);
+  border-left:3px solid #34d399;border-radius:11px;
+  padding:11px 15px;font-size:clamp(13px,1.05vw,16px);line-height:1.65;color:#dbe4ee;
+}
+.ai-list b{color:#6ee7b7;margin-right:2px}
+.ai-foot{margin-top:28px;font-size:13px;color:#7c8ba1;letter-spacing:.4px}
+/* 右：登录卡 */
+.authcard{
+  background:#fff;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.36);
+  padding:30px;justify-self:end;width:100%;max-width:440px;min-width:360px;
+}
+/* 屏幕不够宽就上下排，别把登录框挤成一条 */
+@media (max-width:1000px){
+  .authwrap{grid-template-columns:1fr;align-content:center;gap:26px;padding:32px 22px}
+  .authintro{max-width:none}
+  .ai-list{display:none}
+  .ai-foot{margin-top:16px}
+  .authcard{justify-self:center;max-width:480px;min-width:0}
+}
+@media (max-height:620px){
+  .ai-mark{font-size:36px;margin-bottom:8px}
+  .ai-lead{margin-bottom:14px;font-size:14px}
+  .ai-list{gap:8px}
+  .ai-foot{margin-top:14px}
+}
+.ac-tabs{display:flex;gap:6px;background:#eef2f7;padding:5px;border-radius:12px;margin-bottom:20px}
+.ac-tab{
+  flex:1;padding:10px;border-radius:9px;font-weight:800;font-size:.95em;color:var(--muted);
+  transition:.15s;
+}
+.ac-tab.on{background:#fff;color:var(--green-d);box-shadow:0 2px 8px rgba(0,0,0,.09)}
+.ac-hint{font-size:.86em;color:var(--muted);line-height:1.65;margin-bottom:14px}
+.btn.big{padding:12px;font-size:1em}
+.ac-dev{
+  margin-top:18px;padding-top:14px;border-top:1px dashed var(--line);
+  font-size:.76em;color:var(--muted);line-height:1.7;
+}
+.ac-dev b{color:var(--ink2)}
+.ac-dev .mono{font-family:ui-monospace,Consolas,monospace;font-size:.95em;color:var(--ink2)}
+
+/* ---------- 设备登记 ---------- */
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px}
+.reg-grid .slide{display:block}
+.reg-grid label{display:block;font-size:.82em;font-weight:800;color:var(--ink2);margin-bottom:6px}
+.reg-grid .inp{width:100%}
+.req{color:var(--red)}
+.seg{display:flex;gap:7px;flex-wrap:wrap}
+.seg-b{
+  padding:9px 15px;border:1.5px solid var(--line);border-radius:9px;
+  background:#fff;font-weight:800;font-size:.86em;color:var(--muted);transition:.15s;
+}
+.seg-b.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+.reg-dev{
+  margin-top:15px;padding:11px 13px;border-radius:11px;
+  background:#f6f8fb;border:1px solid var(--line);
+  font-size:.78em;color:var(--muted);line-height:1.75;
+}
+.reg-dev .mono{font-family:ui-monospace,Consolas,monospace;color:var(--ink2)}
+.reg-dev b{color:var(--ink2)}
+
+/* ---------- 设备管理后台 ---------- */
+.adm-modes{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.adm-mode{
+  text-align:left;padding:13px 16px;border:1.5px solid var(--line);border-radius:12px;
+  background:#fff;font-weight:900;font-size:.95em;color:var(--ink2);transition:.15s;
+}
+.adm-mode em{display:block;font-style:normal;font-size:.76em;font-weight:600;color:var(--muted);margin-top:4px}
+.adm-mode.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+.adm-mode.on em{color:var(--green-d);opacity:.85}
+.adm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+.adm-stat{
+  background:#f6f8fb;border:1px solid var(--line);border-radius:11px;
+  padding:11px;text-align:center;
+}
+.adm-stat b{display:block;font-size:1.5em;font-weight:900;color:var(--ink2);line-height:1.2}
+.adm-stat span{font-size:.74em;color:var(--muted);font-weight:700}
+.adm-table{width:100%;border-collapse:collapse;font-size:.82em}
+.adm-table th{
+  text-align:left;padding:9px 8px;border-bottom:2px solid var(--line);
+  color:var(--muted);font-weight:800;font-size:.9em;white-space:nowrap;
+}
+.adm-table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+.adm-table tr:hover td{background:#fafbfd}
+.adm-mono{font-family:ui-monospace,Consolas,monospace;font-size:.9em;color:var(--muted);word-break:break-all}
+.adm-st{display:inline-block;padding:3px 9px;border-radius:6px;font-weight:800;font-size:.88em;white-space:nowrap}
+.adm-st.ok{background:var(--green-l);color:var(--green-d)}
+.adm-st.bad{background:#fee2e2;color:var(--red)}
+.adm-st.wait{background:#fef3c7;color:#92400e}
+.adm-ops{display:flex;gap:5px;flex-wrap:wrap}
+.adm-ops .btn.sm{padding:5px 10px;font-size:.85em}
+
+/* ---------- 访问被拒 ---------- */
+#maskBlocked{z-index:400}
+.blockedbox{text-align:center;max-width:520px}
+.bb-icon{font-size:56px;line-height:1;margin-bottom:12px}
+.bb-why{font-size:.95em;color:var(--ink2);margin:12px 0 16px;line-height:1.7}
+.bb-info{
+  background:#f6f8fb;border:1px solid var(--line);border-radius:11px;
+  padding:12px 14px;font-size:.8em;color:var(--muted);line-height:1.85;text-align:left;
+}
+.bb-info .mono{font-family:ui-monospace,Consolas,monospace;color:var(--ink2)}
+
 /* ---------- modal ---------- */
 .mask{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;place-items:center;z-index:200;padding:20px;backdrop-filter:blur(3px)}
 .mask.on{display:grid}
 /* 登录框要能盖在教程之上 —— 否则点不到「先不登录」按钮 */
 #maskAuth{z-index:210}
+/* 登记弹窗在登录之上 —— 注册成功后两者可能同时存在 */
+#maskRegister{z-index:220}
+/* 后台管理最上层 */
+#adminMask{z-index:230}
 .modal{background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.3);max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:22px}
 .modal h3{font-size:1.15em;font-weight:900;margin-bottom:14px;display:flex;align-items:center;gap:9px}
 .pickcard{text-align:center;padding:26px 10px}

@@ -2041,6 +2041,11 @@ async function startCloud(){
     return;
   }
   await Cloud.init();
+
+  // 闸门：不管登不登录，先问后台这台机器能不能进
+  const passed = await checkDeviceGate();
+  if(!passed) return;
+
   if(!Cloud.user){
     // 用户之前主动选过「先不登录」→ 尊重这个选择，不再每次弹窗打扰
     if(store.get(LS.skipAuth, false)){
@@ -2055,29 +2060,79 @@ async function startCloud(){
   }
   await App.onSessionSignedIn();
   App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
+
+  // 已登录但这台机器还没登记过 → 补一次登记
+  try{
+    const marked = localStorage.getItem('ezd.registered');
+    if(marked !== Device.fingerprint){
+      await openRegister(false);
+    }
+  }catch(e){}
+}
+
+/* ============================================================
+   设备信息采集 + 防查看源码
+   ------------------------------------------------------------
+   页面一加载就开始认机器，同时把 F12 / 右键 / Ctrl+U 这些挡掉。
+   ============================================================ */
+async function initDevice(){
+  try{
+    await Device.collect();
+  }catch(e){
+    console.warn('[Device] 采集失败：', e);
+  }
+  renderDeviceInfo();
+
+  // 防查看源码 / 防 F12
+  Device.enableLockdown({
+    onAttempt: (what)=>{
+      // 不弹窗骂人，只在页脚悄悄提一句 —— 弹窗反而在提醒他怎么搞
+      const sig = $('.sig');
+      if(sig){
+        sig.dataset.tip = '（' + what + '已禁用）';
+        sig.style.opacity = '.75';
+      }
+    },
+    onBlur: ()=>{
+      // 切走时给个提示，防止学生开小差
+      App.toast('请回到大屏页面', 'warm');
+    },
+  });
 }
 
 boot();
 startCloud();
+initDevice();
 /* ============================================================
    登录 / 注册 / 班级管理 交互
    ============================================================ */
 function authShowMsg(t){ const el=$('#authMsg'); if(el) el.textContent = t || ''; }
+function signShowMsg(t){ const el=$('#signMsg'); if(el) el.textContent = t || ''; }
+
+/* 登录页上那两栏「登录 / 注册」切换 */
+function switchAuthTab(which){
+  document.querySelectorAll('.ac-tab').forEach(b=>b.classList.toggle('on', b.dataset.a===which));
+  document.querySelectorAll('.ac-pane').forEach(p=>{
+    p.style.display = (p.dataset.p===which) ? '' : 'none';
+  });
+  (which==='in' ? $('#authEmail') : $('#signEmail'))?.focus();
+}
 
 async function doAuth(kind){
-  const email = $('#authEmail').value.trim();
-  const pass  = $('#authPass').value;
-  if(!email || !pass){ authShowMsg('请填写邮箱和密码'); return; }
-  if(pass.length < 6){ authShowMsg('密码至少 6 位'); return; }
-  authShowMsg('');
+  const email = kind === 'signup' ? $('#signEmail').value.trim() : $('#authEmail').value.trim();
+  const pass  = kind === 'signup' ? $('#signPass').value  : $('#authPass').value;
+  const msg   = kind === 'signup' ? signShowMsg : authShowMsg;
+  msg('');
+  if(!email || !pass){ msg('请填写邮箱和密码'); return; }
+  if(pass.length < 6){ msg('密码至少 6 位'); return; }
   const btns = [$('#authSignIn'), $('#authSignUp')];
-  btns.forEach(b => b.disabled = true);
+  btns.forEach(b => { if(b) b.disabled = true; });
   try{
     if(kind === 'signup'){
       const r = await Cloud.signUp(email, pass);
       if(r.needsEmailConfirm){
-        authShowMsg('注册成功！请到邮箱点击验证链接后再登录。');
-        $('#authPass').value = '';
+        signShowMsg('注册成功！请到邮箱点击验证链接后再登录。');
+        $('#signPass').value = '';
         return;
       }
     } else {
@@ -2087,12 +2142,210 @@ async function doAuth(kind){
     store.set(LS.skipAuth, false);
     await App.onSessionSignedIn();
     renderCloudState();
-    App.toast('登录成功，欢迎回来！', 'cool');
+    // 第一次注册 → 强制填设备登记
+    if(kind === 'signup'){
+      await openRegister(true);
+    }else{
+      App.toast('登录成功，欢迎回来！', 'cool');
+      markDeviceSeen();
+    }
   }catch(e){
-    authShowMsg(e.message || '操作失败');
+    msg(e.message || '操作失败');
   }finally{
-    btns.forEach(b => b.disabled = false);
+    btns.forEach(b => { if(b) b.disabled = false; });
   }
+}
+
+/* ============================================================
+   设备登记
+   ------------------------------------------------------------
+   注册完账号强制走一遍：姓名、机器类型、教室、班级。
+   填完写回后台，这台机器以后就是「已登记」状态。
+   ============================================================ */
+function renderRegDevice(){
+  const box = $('#regDevice');
+  if(!box) return;
+  const s = Device.summary();
+  const i = Device.info || {};
+  const rows = [
+    ['机器', (s.title||'未知') + ' · ' + s.source],
+    ['指纹', '<span class="mono">'+(Device.fingerprint||'-')+'</span>'],
+  ];
+  if(i.mac)        rows.push(['MAC', '<span class="mono">'+esc(i.mac)+'</span>']);
+  if(i.localIP)    rows.push(['内网 IP', '<span class="mono">'+esc(i.localIP)+'</span>']);
+  if(i.publicIP)   rows.push(['公网 IP', '<span class="mono">'+esc(i.publicIP)+'</span>']);
+  if(s.os)         rows.push(['系统', esc(s.os)]);
+  if(s.cpu)        rows.push(['CPU', esc(s.cpu)]);
+  if(s.memory)     rows.push(['内存', esc(s.memory)]);
+  box.innerHTML = rows.map(r=>'<div><b>'+r[0]+'</b>　'+r[1]+'</div>').join('');
+}
+
+async function openRegister(force){
+  if(!Cloud.online || !Cloud.user){ return; }
+  // 已经登记过这台机器 → 不再打扰
+  try{
+    const { data } = await Cloud.sb.from('devices')
+      .select('id,display_name,classroom,class_name,device_type')
+      .eq('fingerprint', Device.fingerprint).maybeSingle();
+    if(data && data.display_name && !force){
+      markDeviceSeen();
+      return;
+    }
+  }catch(e){ /* 表还没建就照常弹窗 */ }
+
+  renderRegDevice();
+  $('#regMsg').textContent = '';
+  $('#maskRegister').classList.add('on');
+  setTimeout(()=>$('#regName')?.focus(), 260);
+}
+
+async function submitRegister(){
+  const name  = $('#regName').value.trim();
+  const type  = $('#regTypeVal').value;
+  const room  = $('#regRoom').value.trim();
+  const cls   = $('#regClass').value.trim();
+  const label = $('#regLabel').value.trim();
+  const msg   = $('#regMsg');
+
+  if(!name){ msg('请填写姓名'); return; }
+  if(!room){ msg('请填写教室'); return; }
+  if(!cls) { msg('请填写班级'); return; }
+  msg.textContent = '';
+
+  const btn = $('#regSubmit');
+  btn.disabled = true; btn.textContent = '正在登记…';
+  try{
+    const i = Device.info || {};
+    const b = (i.browser || {});
+    const { error } = await Cloud.sb.rpc('register_device', {
+      p_fingerprint:  Device.fingerprint,
+      p_mac:          i.mac || '',
+      p_hostname:     (i.system||{}).hostname || '',
+      p_device_label: label,
+      p_device_type:  type,
+      p_display_name: name,
+      p_classroom:    room,
+      p_class_name:   cls,
+      p_local_ip:     i.localIP || '',
+      p_public_ip:    i.publicIP || '',
+      p_os_info:      ((i.system||{}).os||'') + ' ' + ((i.system||{}).osVersion||''),
+      p_browser_info: (b.platform||'') + ' ' + (b.ua||'').slice(0,180),
+    });
+    if(error) throw new Error(error.message);
+    $('#maskRegister').classList.remove('on');
+    App.toast('登记完成，这台机器已记入后台', 'cool');
+    markDeviceSeen();
+  }catch(e){
+    const em = String(e.message||'');
+    // 后台还没建表 -> 先记下，别每次进页面都弹
+    if(/function|does not exist|not found|schema/i.test(em)){
+      try{ localStorage.setItem('ezd.registered', Device.fingerprint||''); }catch(x){}
+      $('#maskRegister').classList.remove('on');
+      msg('后台还没启用设备登记，本次已跳过。到 Supabase 执行 supabase/schema_devices.sql');
+    }else{
+      msg('登记失败：'+e.message);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = '完成登记，进入';
+  }
+}
+
+/* 登记完成打个标记，下次进来不再弹 */
+function markDeviceSeen(){
+  try{ localStorage.setItem('ezd.registered', Device.fingerprint||''); }catch(e){}
+}
+
+/* ============================================================
+   访问闸门
+   ------------------------------------------------------------
+   页面一进来先问后台一句「这台机器能进吗」。
+   老师可以在后台把某台机器拉黑，被拉黑的机器打开页面就是上面那屏。
+   ============================================================ */
+async function checkDeviceGate(){
+  if(!Cloud.sb || !Device.fingerprint) return true;
+  try{
+    const { data, error } = await Cloud.sb.rpc('gate_status', { p_fingerprint: Device.fingerprint });
+    if(error) return true;          // 查不到就放行，别因为后台故障挡住正常上课
+    const g = data || {};
+    if(g.allowed === false){
+      showBlocked(g);
+      return false;
+    }
+    // 放行：记一次「来过」
+    markDeviceSeen();
+    try{ await Cloud.sb.rpc('touch_device', { p_fingerprint: Device.fingerprint, p_local_ip: (Device.info||{}).localIP||'', p_public_ip: (Device.info||{}).publicIP||'' }); }catch(e){}
+    return true;
+  }catch(e){
+    return true;
+  }
+}
+
+function showBlocked(g){
+  const i = Device.info || {};
+  const s = Device.summary();
+  const why = (g.mode === 'whitelist')
+    ? '现在是白名单模式，只有后台登记过的机器能进。这台机器还没被加进名单。'
+    : '后台已把这台设备加入黑名单。';
+  $('#blockedWhy').textContent = why;
+  const rows = [
+    ['机器', s.title || '未知'],
+    ['指纹', '<span class="mono">'+esc(Device.fingerprint||'-')+'</span>'],
+  ];
+  if(i.mac) rows.push(['MAC', '<span class="mono">'+esc(i.mac)+'</span>']);
+  if(i.localIP) rows.push(['内网 IP', '<span class="mono">'+esc(i.localIP)+'</span>']);
+  if(i.publicIP) rows.push(['公网 IP', '<span class="mono">'+esc(i.publicIP)+'</span>']);
+  if(s.os) rows.push(['系统', esc(s.os)]);
+  $('#blockedInfo').innerHTML = rows.map(r=>'<div><b>'+r[0]+'</b>　'+r[1]+'</div>').join('');
+  $('#maskBlocked').classList.add('on');
+  $('#maskAuth').classList.remove('on');
+  $('#maskHelp').classList.remove('on');
+}
+
+/* ============================================================
+   设备信息 · 设置页与登录页展示
+   ============================================================ */
+function renderDeviceInfo(){
+  const s = Device.summary();
+  const box = $('#authDevice');
+  if(box){
+    box.innerHTML =
+      '<div><b>本机</b>　'+esc(s.title||'未知')+'　·　'+esc(s.source)+'</div>' +
+      (s.subtitle ? '<div>'+esc(s.subtitle)+'</div>' : '') +
+      '<div><b>指纹</b>　<span class="mono">'+esc(s.fingerprint||'-')+'</span></div>';
+  }
+  const dev = $('#setDeviceInfo');
+  if(dev){
+    dev.innerHTML =
+      '<div class="dev-row"><span>设备名称</span><b>'+esc(s.title||'未知')+'</b></div>' +
+      '<div class="dev-row"><span>采集方式</span><b>'+esc(s.source)+'</b></div>' +
+      '<div class="dev-row"><span>设备指纹</span><b class="mono">'+esc(s.fingerprint||'-')+'</b></div>' +
+      (s.os ? '<div class="dev-row"><span>操作系统</span><b>'+esc(s.os)+'</b></div>' : '') +
+      (s.cpu ? '<div class="dev-row"><span>处理器</span><b>'+esc(s.cpu)+'</b></div>' : '') +
+      (s.memory ? '<div class="dev-row"><span>内存</span><b>'+esc(s.memory)+'</b></div>' : '') +
+      (Device.info && Device.info.mac ? '<div class="dev-row"><span>MAC 地址</span><b class="mono">'+esc(Device.info.mac)+'</b></div>' : '') +
+      (Device.info && Device.info.localIP ? '<div class="dev-row"><span>内网 IP</span><b class="mono">'+esc(Device.info.localIP)+'</b></div>' : '') +
+      (Device.info && Device.info.publicIP ? '<div class="dev-row"><span>公网 IP</span><b class="mono">'+esc(Device.info.publicIP)+'</b></div>' : '');
+  }
+}
+
+/* 设备列表导出 CSV */
+function exportDevices(){
+  const rows = Admin.rows || [];
+  if(!rows.length){ App.toast('还没有设备可以导出', 'warm'); return; }
+  const head = ['状态','姓名','机器名','指纹','MAC','教室','班级','类型','内网IP','公网IP','最后出现'];
+  const csv = [head.join(',')].concat(rows.map(r=>[
+    r.status==='blocked'?'已拦截':(r.status==='allowed'?'放行':'待定'),
+    r.display_name||'', r.device_label||r.hostname||'', r.fingerprint||'',
+    r.mac||'', r.classroom||'', r.class_name||'', r.device_type||'',
+    r.local_ip||'', r.public_ip||'', r.last_seen_at||''
+  ].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','))).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '设备清单_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  App.toast('已导出 '+rows.length+' 条设备记录', 'cool');
 }
 
 document.addEventListener('DOMContentLoaded', ()=>{
@@ -2110,6 +2363,40 @@ document.addEventListener('DOMContentLoaded', ()=>{
   if(cm) cm.onclick = ()=>$('#maskClsMgr').classList.remove('on');
   const am = $('#maskAuth');
   if(am) am.onclick = e=>{ if(e.target.id==='maskAuth' && Cloud.online===false && window.supabase && isConfigured()) {} };
+
+  // 登录 / 注册 标签切换
+  document.querySelectorAll('.ac-tab').forEach(b=>{
+    b.onclick = ()=>switchAuthTab(b.dataset.a);
+  });
+
+  // 设备登记
+  const rb = $('#regSubmit');
+  if(rb) rb.onclick = ()=>submitRegister();
+  const rl = $('#regLater');
+  if(rl) rl.onclick = ()=>{ $('#maskRegister').classList.remove('on'); };
+  document.querySelectorAll('#regType .seg-b').forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll('#regType .seg-b').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      $('#regTypeVal').value = b.dataset.v;
+    };
+  });
+
+  // 设备管理后台
+  const ad = $('#btnAdmin');
+  if(ad) ad.onclick = ()=>Admin.open();
+  if(location.hash === '#admin') setTimeout(()=>Admin.open(), 800);
+  const rg = $('#btnReReg');
+  if(rg) rg.onclick = ()=>openRegister(true);
+  const ac2 = $('#adminClose2');
+  if(ac2) ac2.onclick = ()=>Admin.close();
+  const ar = $('#adminRefresh');
+  if(ar) ar.onclick = ()=>Admin.refresh();
+  const ae = $('#adminExport');
+  if(ae) ae.onclick = ()=>exportDevices();
+  const amw = $('#adminModeWhite'), amb = $('#adminModeBlack');
+  if(amw) amw.onclick = ()=>Admin.setMode('whitelist');
+  if(amb) amb.onclick = ()=>Admin.setMode('blacklist');
 
   // 设置页 · 云端登录入口
   const bl = $('#btnCloudLogin'), bo = $('#btnCloudLogout');

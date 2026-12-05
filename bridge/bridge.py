@@ -255,6 +255,205 @@ _TRAY = None
 _ENGINE = None
 
 
+# ─────────────────────────────────────────────────────────────
+# 设备身份信息采集
+# ─────────────────────────────────────────────────────────────
+# 网页那边拿不到 MAC 地址 —— 浏览器出于隐私保护根本不提供这个 API。
+# 只有本地原生层能读，所以这个活儿归桥接干，网页通过 /api/device 来取。
+#
+# 采集项：
+#   MAC      —— 网卡物理地址，用 uuid.getnode()（Windows 上直接读网卡）
+#   IP       —— 内网地址走 gethostbyname，外网地址用一个 UDP 套接字探一下
+#   系统     —— Windows 版本、版本号、构建号、架构
+#   CPU      —— 型号与核数
+#   内存     —— 物理内存总量（走 ctypes 调 GlobalMemoryStatusEx）
+#   主机名   —— 教室机名字，老师一眼就能认出是哪台机器
+#
+# 用途：教室机装了桥接就能被后台识别。
+#      没装桥接的机器只有浏览器层的信息，指纹会弱一些（下面前端会兜底）。
+
+_device_cache = {"at": 0.0, "data": None}
+_DEVICE_TTL = 300.0        # 缓存 5 分钟，别每次请求都去戳系统
+
+
+def _mac_address():
+    """取本机 MAC 地址，找不到就返回空串"""
+    try:
+        import uuid
+        node = uuid.getnode()
+        # getnode() 拿不到时会返回随机位，且第 41 位是 1 —— 这种值不能用
+        if node and not (node >> 40) & 1:
+            raw = f"{node:012X}"
+            return ":".join(raw[i:i + 2] for i in range(0, 12, 2))
+    except Exception:
+        pass
+    # 退路：跑 ipconfig 抓第一块网卡的物理地址
+    try:
+        import subprocess
+        out = subprocess.run(["ipconfig", "/all"], capture_output=True,
+                             text=True, timeout=5).stdout
+        keep = False
+        for line in out.splitlines():
+            low = line.lower()
+            if "physical address" in low or "物理地址" in line:
+                keep = True
+                continue
+            if keep:
+                for sep in (":", "-"):
+                    if sep in line:
+                        parts = [p for p in line.replace(".", ":").split(":") if p]
+                        if len(parts) >= 6 and all(len(p) == 2 for p in parts[:6]):
+                            return ":".join(p.upper() for p in parts[:6])
+                break
+    except Exception:
+        pass
+    return ""
+
+
+def _local_ip():
+    """内网 IP。用 UDP 套接字连一下公网地址，本地路由会挑出出口网卡。"""
+    try:
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(1.0)
+        try:
+            s.connect(("223.5.5.5", 80))
+            ip = s.getsockname()[0]
+        finally:
+            s.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    try:
+        import socket
+        return socket.gethostbyname(socket.gethostname())
+    except Exception:
+        return ""
+
+
+def _public_ip():
+    """公网 IP。走一个轻量的 HTTP 接口，失败就留空。"""
+    for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            import urllib.request
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=4) as r:
+                ip = r.read().decode("utf-8", "replace").strip()
+            if ip and len(ip) < 64:
+                return ip
+        except Exception:
+            continue
+    return ""
+
+
+def _cpu_info():
+    """CPU 型号 + 核数。型号读注册表，核数用 os.cpu_count()"""
+    model = ""
+    try:
+        if sys.platform == "win32":
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+            val, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+            model = str(val).strip()
+            winreg.CloseKey(key)
+    except Exception:
+        pass
+    if not model:
+        try:
+            import platform
+            model = platform.processor() or ""
+        except Exception:
+            model = ""
+    cores = 0
+    try:
+        import os
+        cores = os.cpu_count() or 0
+    except Exception:
+        pass
+    return {"model": model, "cores": cores}
+
+
+def _memory_info():
+    """物理内存（字节）"""
+    try:
+        import ctypes
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+        st = MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            return {"total": int(st.ullTotalPhys), "available": int(st.ullAvailPhys)}
+    except Exception:
+        pass
+    return {"total": 0, "available": 0}
+
+
+def _system_info():
+    """操作系统版本"""
+    info = {
+        "platform": sys.platform,
+        "hostname": "",
+        "os": "",
+        "osVersion": "",
+        "arch": "",
+        "python": sys.version.split()[0],
+        "frozen": bool(IS_FROZEN),
+    }
+    try:
+        import platform
+        info["hostname"] = platform.node() or ""
+        info["os"] = platform.system() or ""
+        info["osVersion"] = platform.version() or ""
+        info["arch"] = platform.machine() or ""
+    except Exception:
+        pass
+    if not info["osVersion"] and sys.platform == "win32":
+        try:
+            import platform
+            info["osVersion"] = platform.win32_ver()[3]
+        except Exception:
+            pass
+    return info
+
+
+def collect_device_info(force=False):
+    """
+    采集设备信息，带缓存。
+    网页每次进来会问一次，别让用户等着一堆系统调用。
+    """
+    now = time.time()
+    if not force and _device_cache["data"] and (now - _device_cache["at"]) < _DEVICE_TTL:
+        return _device_cache["data"]
+
+    mac = _mac_address()
+    data = {
+        "mac": mac,
+        "localIP": _local_ip(),
+        "publicIP": _public_ip(),
+        "system": _system_info(),
+        "cpu": _cpu_info(),
+        "memory": _memory_info(),
+        "collectedAt": time.time(),
+    }
+    # 用 MAC + 主机名算一个稳定标识，网页拿它当设备指纹
+    seed = f"{mac}|{data['system'].get('hostname','')}"
+    import hashlib
+    data["deviceId"] = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32] if mac else ""
+
+    _device_cache["at"] = now
+    _device_cache["data"] = data
+    return data
+
+
 def db_to_level(db: float) -> float:
     """dBFS → 0~100 的显示值"""
     return max(0.0, min(100.0, (db - DB_LO) / (DB_HI - DB_LO) * 100.0))
@@ -716,6 +915,46 @@ def start_http_server(port):
             super().__init__(*a, directory=root, **kw)
         def log_message(self, *a): pass     # 不刷屏
 
+        def _json(self, obj, code=200):
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            # ★ CORS ★
+            # 网页可能开在 Netlify（https）上，来请求本机 8766（http）。
+            # 跨端口就算跨源，浏览器不拿到这个头就会把响应丢掉。
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "*")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except Exception:
+                pass
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "*")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_GET(self):
+            # 设备信息接口 —— 网页靠它读本机 MAC / IP / 系统信息
+            path = self.path.split("?")[0].rstrip("/")
+            if path == "/api/device":
+                try:
+                    self._json({"ok": True, "device": collect_device_info()})
+                except Exception as e:
+                    self._json({"ok": False, "error": str(e)}, 500)
+                return
+            if path == "/api/health":
+                self._json({"ok": True, "ts": time.time()})
+                return
+            super().do_GET()
+
     socketserver.TCPServer.allow_reuse_address = True
     httpd = socketserver.TCPServer(("127.0.0.1", port), QuietHandler)
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -1045,6 +1284,8 @@ async def run_server(args):
                 "latencyMs": round(engine.latency_ms, 1),
                 "base": round(engine.base_db, 1),
                 "calibrated": engine.calibrated,
+                # 本机身份信息 —— 网页用来登记设备、生成指纹
+                "host": collect_device_info(),
             }))
 
             # 接收网页端的指令（重置秒累计等）
