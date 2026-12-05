@@ -1,0 +1,36 @@
+name: Deploy to Netlify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 打包并部署
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: 7059eb10-5e4f-4e6b-a85f-73d20d6673b0
+        run: |
+          python3 -c "
+import os,io,json,zipfile,urllib.request
+tok=os.environ['NETLIFY_AUTH_TOKEN']; site=os.environ['NETLIFY_SITE_ID']
+skip={'.git','releases','__pycache__','build','dist','shots','.github'}
+files=[]
+for root,dirs,names in os.walk('.'):
+    dirs[:]=[d for d in dirs if d not in skip]
+    for n in names:
+        if n.endswith(('.pyc','.log')) or n=='.netlify-token': continue
+        p=os.path.join(root,n)
+        files.append((p,os.path.relpath(p,'.').replace(os.sep,'/')))
+buf=io.BytesIO()
+with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
+    for p,r in files: z.write(p,r)
+zb=buf.getvalue()
+req=urllib.request.Request('https://api.netlify.com/api/v1/sites/%s/deploys'%site,data=zb,method='POST',
+  headers={'Authorization':'Bearer '+tok,'Content-Type':'application/zip','User-Agent':'x'})
+print(urllib.request.urlopen(req,timeout=600).status)
+"
