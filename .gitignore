@@ -38,3 +38,6 @@ releases/
 
 # ── 过程截图（正式截图放在 docs/images/）──
 shots/
+
+# Netlify 令牌
+.netlify-token
