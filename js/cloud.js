@@ -93,6 +93,8 @@ const Cloud = {
     if(/Email not confirmed/i.test(m))  return '邮箱尚未验证，请先查收验证邮件';
     if(/Password should be/i.test(m))    return '密码强度不足，至少 6 位';
     if(/rate limit/i.test(m))           return '操作过于频繁，请稍后再试';
+    if(/Failed to fetch|NetworkError|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|fetch failed/i.test(m))
+      return '连不上云端服务器（这个网络可能访问不了 supabase.co），请换网络或先用「本机模式」';
     if(/fetch|network/i.test(m))        return '网络连接失败，请检查网络';
     return err?.message || '操作失败，请稍后再试';
   },
