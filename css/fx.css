@@ -1,232 +1,328 @@
 /* ============================================================
-   fx.css — 液态玻璃 + 动效层
-   单独一份，不改动 style.css。加载顺序放在 style.css 之后。
+   fx.css — Apple-style material & motion
+   独立特效层，不改动 style.css。加载顺序放在 style.css 之后。
+   设计取向：克制、通透、有厚度 —— 不是磨砂塑料。
    ============================================================ */
 
 :root{
-  --glass-fill: rgba(255,255,255,.66);
-  --glass-line: rgba(255,255,255,.78);
-  --glass-blur: blur(20px) saturate(155%);
-  --glass-shadow: 0 10px 34px rgba(16,24,40,.09), inset 0 1px 0 rgba(255,255,255,.9);
+  /* 超椭圆圆角：苹果的连续曲线感 */
+  --ap-r:   18px;
+  --ap-rlg: 26px;
+  --ap-rsm: 12px;
+
+  /* 玻璃：低饱和、高通透，边缘靠 1px 亮线而非白边 */
+  --ap-glass:     rgba(255,255,255,.72);
+  --ap-glass-2:   rgba(255,255,255,.55);
+  --ap-edge:      rgba(255,255,255,.62);
+  --ap-blur:      blur(24px) saturate(180%);
+  --ap-blur-soft: blur(14px) saturate(150%);
+
+  /* 阴影：三层递进 —— 贴地、扩散、环境 */
+  --ap-shadow:
+    0 1px 1px rgba(0,0,0,.04),
+    0 8px 22px rgba(0,0,0,.055),
+    0 26px 56px rgba(0,0,0,.05);
+  /* 玻璃厚度：顶亮 + 底暗 */
+  --ap-depth:
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(0,0,0,.045);
+
+  /* 苹果弹性曲线 */
+  --ap-ease: cubic-bezier(.22,1,.36,1);
 }
 
-/* ---------- 背景：让玻璃有东西可以透 ---------- */
+/* ---------- 背景：干净、低对比，不做花哨光球 ---------- */
 body{
   background:
-    radial-gradient(900px 560px at 8% -6%,  rgba(34,197,94,.11), transparent 62%),
-    radial-gradient(780px 520px at 96% 6%,  rgba(59,130,246,.10), transparent 60%),
-    radial-gradient(980px 640px at 50% 110%,rgba(139,92,246,.08), transparent 62%),
+    radial-gradient(1200px 700px at 50% -10%, rgba(255,255,255,.75), transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, rgba(37,99,235,.045), transparent 62%),
     var(--bg);
   background-attachment:fixed;
 }
 
 /* ---------- 关键帧 ---------- */
 @keyframes fxRise{
-  from{opacity:0;transform:translateY(16px) scale(.985)}
-  to{opacity:1;transform:none}
+  from{opacity:0;transform:translateY(18px) scale(.98)}
+  to  {opacity:1;transform:none}
 }
-@keyframes fxOrb{
-  0%  {transform:translate3d(0,0,0) scale(1)}
-  50% {transform:translate3d(5%,-7%,0) scale(1.14)}
-  100%{transform:translate3d(-4%,6%,0) scale(.95)}
+@keyframes fxBreathe{
+  0%,100%{transform:scale(1) translateY(0)}
+  50%    {transform:scale(1.06) translateY(-10px)}
 }
 @keyframes fxSheen{
-  0%,62% {transform:translateX(-180%) rotate(20deg)}
-  88%,100%{transform:translateX(340%) rotate(20deg)}
+  0%,55%  {transform:translateX(-130%) skewX(-18deg);opacity:0}
+  62%     {opacity:.85}
+  78%,100%{transform:translateX(320%) skewX(-18deg);opacity:0}
 }
 @keyframes fxShimmer{
   from{transform:translateX(-110%)}
-  to  {transform:translateX(210%)}
+  to  {transform:translateX(230%)}
 }
 @keyframes fxFloat{
-  0%,100%{transform:translateY(0) rotate(-3deg)}
-  50%    {transform:translateY(-7px) rotate(3deg)}
-}
-@keyframes fxGlow{
-  0%,100%{box-shadow:0 4px 14px rgba(34,197,94,.28)}
-  50%    {box-shadow:0 6px 24px rgba(34,197,94,.55)}
+  0%,100%{transform:translateY(0) rotate(-2deg)}
+  50%    {transform:translateY(-6px) rotate(2deg)}
 }
 
 /* ============================================================
-   登录页 —— 液态玻璃的主场
+   登录页 —— 深色底 + 柔和极光 + 玻璃卡
    ============================================================ */
-
-/* 背景里缓慢漂移的光球 */
-.authbg{overflow:hidden}
-.authfull{overflow-x:hidden}
+.authbg{
+  overflow:hidden;
+  background:
+    radial-gradient(1100px 720px at 18% 4%,  rgba(45,212,191,.16), transparent 58%),
+    radial-gradient(900px 700px at 88% 96%,  rgba(99,102,241,.16), transparent 58%),
+    linear-gradient(165deg,#0d1420 0%,#10202b 48%,#0b1720 100%);
+}
 .authbg::before,
 .authbg::after{
   content:"";position:absolute;border-radius:50%;pointer-events:none;
-  filter:blur(12px);
 }
+/* 极淡的柔光，不再是有边界的圆球 */
 .authbg::before{
-  width:46vw;height:46vw;min-width:380px;min-height:380px;
-  top:-14vw;left:-8vw;
-  background:radial-gradient(circle at 35% 35%, rgba(52,211,153,.42), rgba(16,185,129,.10) 55%, transparent 72%);
-  animation:fxOrb 19s ease-in-out infinite alternate;
+  width:56vw;height:56vw;min-width:460px;min-height:460px;
+  top:-18vw;left:-10vw;
+  background:radial-gradient(circle at 40% 40%, rgba(45,212,191,.2), transparent 68%);
+  filter:blur(40px);
+  animation:fxBreathe 22s ease-in-out infinite;
 }
 .authbg::after{
-  width:40vw;height:40vw;min-width:320px;min-height:320px;
-  bottom:-16vw;right:-10vw;
-  background:radial-gradient(circle at 60% 40%, rgba(96,165,250,.38), rgba(37,99,235,.09) 55%, transparent 72%);
-  animation:fxOrb 23s ease-in-out infinite alternate-reverse;
+  width:52vw;height:52vw;min-width:420px;min-height:420px;
+  bottom:-20vw;right:-12vw;
+  background:radial-gradient(circle at 55% 45%, rgba(99,102,241,.18), transparent 68%);
+  filter:blur(44px);
+  animation:fxBreathe 26s ease-in-out infinite reverse;
 }
+.authfull{overflow-x:hidden}
 
 /* 左侧文案错开入场 */
 .ai-mark{
-  animation:fxRise .65s cubic-bezier(.16,1,.3,1) .04s both, fxFloat 5.5s ease-in-out 1s infinite;
-  filter:drop-shadow(0 8px 18px rgba(52,211,153,.35));
+  animation:fxRise .8s var(--ap-ease) .04s both, fxFloat 6s ease-in-out 1.2s infinite;
+  filter:drop-shadow(0 8px 20px rgba(45,212,191,.3));
 }
-.authintro h1  {animation:fxRise .65s cubic-bezier(.16,1,.3,1) .11s both}
-.ai-lead       {animation:fxRise .65s cubic-bezier(.16,1,.3,1) .19s both}
-.ai-list li    {animation:fxRise .6s  cubic-bezier(.16,1,.3,1) both}
+.authintro h1  {animation:fxRise .8s var(--ap-ease) .1s both}
+.ai-lead       {animation:fxRise .8s var(--ap-ease) .18s both}
+.ai-list li    {animation:fxRise .7s var(--ap-ease) both}
 .ai-list li:nth-child(1){animation-delay:.26s}
-.ai-list li:nth-child(2){animation-delay:.32s}
-.ai-list li:nth-child(3){animation-delay:.38s}
-.ai-list li:nth-child(4){animation-delay:.44s}
-.ai-foot       {animation:fxRise .6s cubic-bezier(.16,1,.3,1) .52s both}
+.ai-list li:nth-child(2){animation-delay:.33s}
+.ai-list li:nth-child(3){animation-delay:.40s}
+.ai-list li:nth-child(4){animation-delay:.47s}
+.ai-foot       {animation:fxRise .7s var(--ap-ease) .54s both}
 
-/* 右侧登录卡：半透明 + 背景模糊 + 上下高光边 = 液态玻璃 */
-#maskAuth .authcard{
-  position:relative;overflow:hidden;
-  background:linear-gradient(145deg, rgba(255,255,255,.90), rgba(255,255,255,.68));
-  -webkit-backdrop-filter:blur(26px) saturate(175%);
-  backdrop-filter:blur(26px) saturate(175%);
-  border:1px solid rgba(255,255,255,.72);
-  box-shadow:
-    0 32px 90px rgba(0,0,0,.38),
-    inset 0 1px 0 rgba(255,255,255,.95),
-    inset 0 -1px 0 rgba(255,255,255,.45);
-  animation:fxRise .85s cubic-bezier(.16,1,.3,1) .3s both;
-}
-/* 斜向扫过的高光 */
-#maskAuth .authcard::after{
-  content:"";position:absolute;z-index:4;pointer-events:none;
-  top:-80%;left:0;width:38%;height:260%;
-  background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
-  animation:fxSheen 7s ease-in-out 1.6s infinite;
-}
-/* 卡片内部内容压在高光之下 */
-#maskAuth .authcard > *{position:relative;z-index:2}
-
-/* 左侧介绍条目也做成轻玻璃 */
+/* 左侧条目：细亮边而非粗绿边 */
 .ai-list li{
-  background:rgba(255,255,255,.09);
-  -webkit-backdrop-filter:blur(12px) saturate(140%);
-  backdrop-filter:blur(12px) saturate(140%);
-  border:1px solid rgba(255,255,255,.18);
-  border-left:3px solid #34d399;
+  background:rgba(255,255,255,.055);
+  -webkit-backdrop-filter:var(--ap-blur-soft);
+  backdrop-filter:var(--ap-blur-soft);
+  border:1px solid rgba(255,255,255,.09);
+  border-left-color:rgba(94,234,212,.55);
+  transition:background .3s var(--ap-ease), transform .3s var(--ap-ease);
 }
 .ai-list li:hover{
+  background:rgba(255,255,255,.1);
+  transform:translateX(3px);
+}
+.ai-list b{color:#5eead4}
+
+/* ---- 登录卡：深色液态玻璃（苹果深色模式材质） ---- */
+#maskAuth .authcard{
+  position:relative;overflow:hidden;
+  border-radius:var(--ap-rlg);
+  padding:34px 32px 28px;
+  color:#f1f5f9;
+  /* 深色半透明 —— 让背后的极光透出来，而不是糊一层灰白 */
+  background:linear-gradient(155deg, rgba(38,52,70,.68), rgba(18,28,42,.72));
+  -webkit-backdrop-filter:blur(28px) saturate(180%);
+  backdrop-filter:blur(28px) saturate(180%);
+  /* 细亮边 + 底暗边 = 玻璃厚度 */
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.22),
+    inset 0 -1px 0 rgba(0,0,0,.25),
+    0 24px 60px rgba(0,0,0,.4),
+    0 60px 110px rgba(0,0,0,.22);
+  animation:fxRise .9s var(--ap-ease) .28s both;
+}
+/* 顶部一道极细的内高光 —— 玻璃上表面 */
+#maskAuth .authcard::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+  background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 20%);
+}
+/* 一道克制的掠光 */
+#maskAuth .authcard::after{
+  content:"";position:absolute;z-index:4;pointer-events:none;
+  top:-20%;left:0;width:24%;height:150%;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.13), transparent);
+  animation:fxSheen 10s ease-in-out 2s infinite;
+}
+#maskAuth .authcard > *{position:relative;z-index:2}
+/* 深色玻璃上的文字 */
+#maskAuth .authcard .ac-hint,
+#maskAuth .authcard label,
+#maskAuth .authcard .ac-dev{color:#9fb0c4}
+#maskAuth .authcard .ac-dev{border-top-color:rgba(255,255,255,.12)}
+#maskAuth .authcard .mono{color:#cbd5e1}
+
+/* 分段控件：内凹的深色槽 */
+#maskAuth .ac-tabs{
+  background:rgba(0,0,0,.24);
+  border:1px solid rgba(255,255,255,.07);
+}
+#maskAuth .ac-tab{color:#9fb0c4}
+#maskAuth .ac-tab.on{
   background:rgba(255,255,255,.15);
-  transform:translateX(4px);
-  transition:background .25s, transform .25s;
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 2px 8px rgba(0,0,0,.2);
 }
 
-/* 主按钮：呼吸光 + 流光 */
+/* 输入：沉入玻璃的暗槽 */
+#maskAuth .inp{
+  background:rgba(0,0,0,.2);
+  color:#f1f5f9;
+  border:1px solid rgba(255,255,255,.11);
+  border-radius:11px;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.24), 0 1px 0 rgba(255,255,255,.07);
+  transition:box-shadow .22s var(--ap-ease), border-color .22s var(--ap-ease);
+}
+#maskAuth .inp::placeholder{color:#7b8ca2}
+#maskAuth .inp:focus{
+  border-color:rgba(45,212,191,.6);
+  box-shadow:0 0 0 3.5px rgba(45,212,191,.16), inset 0 1px 3px rgba(0,0,0,.2);
+  outline:none;
+}
+
+/* 主按钮：细腻渐变 + 顶高光，去掉刺眼光晕 */
 #maskAuth .btn.green{
-  animation:fxGlow 3.4s ease-in-out infinite;
   position:relative;overflow:hidden;
+  border-radius:12px;
+  background:linear-gradient(180deg, #34c777 0%, #1fb463 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.38),
+    inset 0 -1px 0 rgba(0,0,0,.08),
+    0 1px 2px rgba(0,0,0,.1),
+    0 6px 16px rgba(34,197,94,.24);
+  transition:transform .25s var(--ap-ease), box-shadow .25s var(--ap-ease);
 }
-#maskAuth .btn.green:hover{animation:none;transform:translateY(-2px);box-shadow:0 10px 26px rgba(34,197,94,.5)}
-#maskAuth .btn.green::after{
-  content:"";position:absolute;top:0;left:0;width:45%;height:100%;pointer-events:none;
-  background:linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
-  animation:fxShimmer 3.6s ease-in-out 1.2s infinite;
+#maskAuth .btn.green:hover{
+  transform:translateY(-1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.42),
+    inset 0 -1px 0 rgba(0,0,0,.08),
+    0 2px 4px rgba(0,0,0,.1),
+    0 10px 24px rgba(34,197,94,.3);
 }
+#maskAuth .btn.green:active{transform:translateY(0) scale(.99)}
+/* 去掉按钮上那条来回跑的流光，太塑料 */
+#maskAuth .btn.green::after{display:none}
+
+#maskAuth .btn.line{
+  border-radius:11px;
+  background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.13);
+  color:#cbd5e1;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09);
+}
+#maskAuth .btn.line:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2)}
 
 /* ============================================================
-   主界面 —— 克制的玻璃与入场
+   主界面 —— 玻璃卡片、克制动效
    ============================================================ */
-
-/* 卡片玻璃化，保留足够对比度保证教室大屏可读 */
 .card, .panel, .taskcard{
-  background:var(--glass-fill);
-  -webkit-backdrop-filter:var(--glass-blur);
-  backdrop-filter:var(--glass-blur);
-  border:1px solid var(--glass-line);
-  box-shadow:var(--glass-shadow);
+  border-radius:var(--ap-r);
+  background:linear-gradient(180deg, var(--ap-glass), var(--ap-glass-2));
+  -webkit-backdrop-filter:var(--ap-blur-soft);
+  backdrop-filter:var(--ap-blur-soft);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:var(--ap-depth), var(--ap-shadow);
 }
-.card.done, .taskcard.done{background:rgba(247,254,250,.78)}
+.taskcard.done{background:linear-gradient(180deg, rgba(240,253,244,.85), rgba(220,252,231,.7))}
 
-/* 切换页面时卡片错开浮入 */
+/* 切页时错开浮入 */
 .view.on > .card,
 .view.on > .panel,
 .view.on > div > .card{
-  animation:fxRise .5s cubic-bezier(.16,1,.3,1) both;
+  animation:fxRise .55s var(--ap-ease) both;
 }
 .view.on > .card:nth-child(1),
 .view.on > div > .card:nth-child(1){animation-delay:.03s}
 .view.on > .card:nth-child(2),
-.view.on > div > .card:nth-child(2){animation-delay:.08s}
+.view.on > div > .card:nth-child(2){animation-delay:.07s}
 .view.on > .card:nth-child(3),
-.view.on > div > .card:nth-child(3){animation-delay:.13s}
-.view.on > .card:nth-child(4){animation-delay:.18s}
+.view.on > div > .card:nth-child(3){animation-delay:.11s}
+.view.on > .card:nth-child(4){animation-delay:.15s}
 
-/* 按钮悬浮手感 */
-.btn{transition:transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, background .18s, border-color .18s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 7px 18px rgba(16,24,40,.13)}
+/* 按钮：苹果式手感，不再乱发光 */
+.btn{
+  border-radius:10px;
+  transition:transform .22s var(--ap-ease), box-shadow .22s var(--ap-ease), background .2s;
+}
+.btn:hover{transform:translateY(-1.5px);box-shadow:0 6px 16px rgba(16,24,40,.1)}
 .btn:active{transform:translateY(0) scale(.985)}
-.tab{transition:transform .18s cubic-bezier(.2,.8,.2,1), background .18s, box-shadow .18s}
-.tab:hover{transform:translateY(-2px)}
-.tab.on{animation:fxGlow 4s ease-in-out infinite}
+.tab{
+  transition:transform .22s var(--ap-ease), background .2s, box-shadow .2s;
+}
+.tab:hover{transform:translateY(-1.5px)}
+/* 只给选中项一个非常淡的托底，不做呼吸光 */
+.tab.on{box-shadow:0 3px 10px rgba(34,197,94,.2)}
 
-/* 统计卡轻微抬升 */
 .stat{
-  transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s;
-  background:rgba(255,255,255,.72);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
+  border-radius:14px;
+  background:rgba(255,255,255,.68);
+  -webkit-backdrop-filter:var(--ap-blur-soft);
+  backdrop-filter:var(--ap-blur-soft);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:var(--ap-depth), 0 4px 14px rgba(16,24,40,.05);
+  transition:transform .28s var(--ap-ease), box-shadow .28s var(--ap-ease);
 }
-.stat:hover{
-  transform:translateY(-4px);
-  box-shadow:0 12px 26px rgba(16,24,40,.12);
-}
+.stat:hover{transform:translateY(-3px);box-shadow:var(--ap-depth), 0 12px 28px rgba(16,24,40,.1)}
 
-/* 进度条流光 */
+/* 进度条：很淡的流光，不是白闪 */
 .tc-bar i, .bar i{position:relative;overflow:hidden}
 .tc-bar i::after, .bar i::after{
-  content:"";position:absolute;top:0;left:0;width:42%;height:100%;
-  background:linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent);
-  animation:fxShimmer 2.8s ease-in-out infinite;
+  content:"";position:absolute;top:0;left:0;width:35%;height:100%;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  animation:fxShimmer 3.4s ease-in-out infinite;
 }
 
-/* 日期胶囊、标签的点击手感 */
-.chip, .tag{transition:transform .16s, box-shadow .16s, background .16s}
-.chip:hover{transform:translateY(-2px)}
+.chip, .tag{transition:transform .2s var(--ap-ease), box-shadow .2s, background .2s}
+.chip:hover{transform:translateY(-1.5px)}
 
-/* 场景切换时标题也轻入场 */
-.hdr .brand .logo{animation:fxFloat 6s ease-in-out infinite}
+.hdr .brand .logo{animation:fxFloat 7s ease-in-out infinite}
 
 /* ============================================================
-   管理后台 —— 玻璃底栏 + 卡片入场
+   管理后台 —— 玻璃底栏、卡片入场
    ============================================================ */
 #adminMask .adm-foot{
-  background:rgba(255,255,255,.74);
-  -webkit-backdrop-filter:blur(18px) saturate(150%);
-  backdrop-filter:blur(18px) saturate(150%);
+  background:rgba(255,255,255,.7);
+  -webkit-backdrop-filter:var(--ap-blur);
+  backdrop-filter:var(--ap-blur);
+  border-top:1px solid rgba(255,255,255,.6);
 }
 #adminMask .adm-stat{
-  animation:fxRise .5s cubic-bezier(.16,1,.3,1) both;
-  transition:transform .2s, box-shadow .2s;
-  background:rgba(255,255,255,.72);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
+  animation:fxRise .55s var(--ap-ease) both;
+  transition:transform .25s var(--ap-ease), box-shadow .25s var(--ap-ease);
+  background:rgba(255,255,255,.68);
+  -webkit-backdrop-filter:var(--ap-blur-soft);
+  backdrop-filter:var(--ap-blur-soft);
+  border:1px solid rgba(255,255,255,.6);
+  box-shadow:var(--ap-depth), 0 4px 14px rgba(16,24,40,.05);
 }
 #adminMask .adm-stat:nth-child(2){animation-delay:.05s}
 #adminMask .adm-stat:nth-child(3){animation-delay:.1s}
 #adminMask .adm-stat:nth-child(4){animation-delay:.15s}
 #adminMask .adm-stat:nth-child(5){animation-delay:.2s}
-#adminMask .adm-stat:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(16,24,40,.12)}
-#adminMask .adm-table tbody tr{transition:background .18s}
-#adminMask .adm-table tbody tr:hover td{background:rgba(34,197,94,.07)}
+#adminMask .adm-stat:hover{transform:translateY(-3px);box-shadow:var(--ap-depth), 0 12px 26px rgba(16,24,40,.1)}
+#adminMask .adm-table tbody tr{transition:background .2s}
+#adminMask .adm-table tbody tr:hover td{background:rgba(20,184,166,.06)}
 
-/* 弹窗统一柔化入场 */
+/* 普通弹窗柔化入场 */
 .mask.on > .modal:not(.authcard):not(.adm-shell){
-  animation:fxRise .32s cubic-bezier(.16,1,.3,1) both;
+  animation:fxRise .38s var(--ap-ease) both;
+  border-radius:var(--ap-rlg);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:var(--ap-depth), 0 30px 70px rgba(0,0,0,.18);
 }
 
-/* ---------- 照顾低性能 / 晕动敏感 ---------- */
+/* ---------- 晕动敏感 / 低性能 ---------- */
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
     animation-duration:.01ms !important;
