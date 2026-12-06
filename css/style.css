@@ -383,6 +383,25 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
   padding:16px 0 22px;border-top:1px solid var(--line);margin-top:6px;
 }
 
+/* 后台铺满整屏 —— 不再是居中的小弹窗 */
+#adminMask{padding:0;background:#f1f5f9;backdrop-filter:none}
+#adminMask .adm-shell{
+  width:100vw;height:100vh;max-width:none;max-height:none;
+  border-radius:0;box-shadow:none;padding:0;overflow:auto;
+}
+#adminMask .adm-head{position:sticky;top:0;z-index:3}
+#adminMask .adm-shell > .adm-tabs,
+#adminMask .adm-shell > section,
+#adminMask .adm-shell > .adm-foot{
+  margin-left:clamp(16px,4vw,56px);margin-right:clamp(16px,4vw,56px);
+}
+#adminMask .adm-shell > .adm-tabs{margin-top:22px}
+#adminMask .adm-foot{
+  position:sticky;bottom:0;z-index:2;background:#fff;
+  padding-top:14px;padding-bottom:20px;
+  box-shadow:0 -6px 18px rgba(15,23,42,.05);
+}
+
 .adm-modes{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .adm-mode{
   text-align:left;padding:13px 16px;border:1.5px solid var(--line);border-radius:12px;

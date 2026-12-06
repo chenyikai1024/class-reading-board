@@ -2053,13 +2053,19 @@ async function startCloud(){
   const passed = await checkDeviceGate();
   if(!passed) return;
 
-  if(!Cloud.user){
-    // 每次进来都先弹登录页 —— 登录页放在那里就是让人用的，
-    // 不再因为之前选过「先不登录」就直接跳过进主界面。
-    showAuthMask();
-    renderClassBar();
-    return;
-  }
+  // 每次进入都先显示登录页 —— 哪怕 Supabase 记住了上次的登录态，
+  // 也不能直接跳过进主界面。登录页放在那里就是用的。
+  showAuthMask(true);
+  renderClassBar();
+  // 会话自动恢复时先把邮箱带出来，省得重新输一遍
+  try{
+    const remembered = (Cloud.user && Cloud.user.email) || '';
+    ['#signEmail', '#authEmail'].forEach(sel=>{
+      const em = $(sel);
+      if(em && !em.value && remembered) em.value = remembered;
+    });
+  }catch(e){}
+  if(!Cloud.user) return;
   await App.onSessionSignedIn();
   App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
 
@@ -2481,11 +2487,16 @@ const HELP_KEY = 'ezd.helpSeen';
 
 /* 教程弹窗开着的时候，别把登录框也糊上来 —— 等教程关掉再弹 */
 let _authPending = false;
-function showAuthMask(){
+function showAuthMask(force){
   const help = $('#maskHelp');
-  if(help && help.classList.contains('on')){
+  if(!force && help && help.classList.contains('on')){
     _authPending = true;   // 教程关掉时再弹
     return;
+  }
+  // 强制显示时（每次进页面）先收起教程，保证登录页一定看得见
+  if(force){
+    if(help) help.classList.remove('on');
+    _authPending = false;
   }
   $('#maskAuth').classList.add('on');
 }
