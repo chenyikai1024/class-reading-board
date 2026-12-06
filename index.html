@@ -391,12 +391,19 @@
   </div>
 </div>
 
-<!-- ============ 设备管理后台 ============ -->
+<!-- ============ 管理后台 ============ -->
 <div class="mask" id="adminMask">
-  <div class="modal" style="max-width:1000px">
-    <h3><span>🛡️</span>管理后台</h3>
+  <div class="modal adm-shell">
+    <header class="adm-head">
+      <div class="adm-head-icon">🛡️</div>
+      <div class="adm-head-txt">
+        <h3>管理后台</h3>
+        <p>设备管控 · 班级数据 · 账号总览</p>
+      </div>
+      <button class="adm-x" id="adminClose2" title="关闭">✕</button>
+    </header>
 
-    <div class="ac-tabs adm-tabs" style="margin-bottom:14px">
+    <div class="ac-tabs adm-tabs">
       <button class="ac-tab on" data-tab="device">📱 设备</button>
       <button class="ac-tab" data-tab="class">🏫 班级数据</button>
       <button class="ac-tab" data-tab="account">👤 账号</button>
@@ -404,39 +411,31 @@
 
     <!-- ---------- 设备 ---------- -->
     <section data-panel="device">
-    <p class="hint" style="margin-bottom:12px">
-      登记过的机器都在这里。可以改它们的信息，也可以决定谁能进、谁不能进。
-    </p>
-
-    <div class="adm-modes">
-      <button class="adm-mode" id="adminModeBlack">🚫 黑名单模式<em>名单内的拦截，其他都能进</em></button>
-      <button class="adm-mode" id="adminModeWhite">✅ 白名单模式<em>只有名单内的能进</em></button>
-    </div>
-    <p class="hint" id="adminModeTip" style="margin:9px 0 14px"></p>
-    <div id="adminDeviceList"></div>
+      <p class="hint adm-lead">登记过的机器都在这里。可以决定谁能进、谁不能进。</p>
+      <div class="adm-modes">
+        <button class="adm-mode" id="adminModeBlack">🚫 黑名单模式<em>名单内的拦截，其他都能进</em></button>
+        <button class="adm-mode" id="adminModeWhite">✅ 白名单模式<em>只有名单内的能进</em></button>
+      </div>
+      <p class="hint" id="adminModeTip" style="margin:9px 0 14px"></p>
+      <div id="adminDeviceList"></div>
     </section>
 
     <!-- ---------- 班级数据 ---------- -->
     <section data-panel="class" hidden>
-      <p class="hint" style="margin-bottom:12px">
-        每个班级一行：人数、任务、完成量，以及种树 / 星空 / 树林的成长数据。
-      </p>
+      <p class="hint adm-lead">每个班一行：人数、任务、完成量，以及种树 / 星空 / 树林的成长数据。</p>
       <div id="adminClassList"></div>
     </section>
 
     <!-- ---------- 账号 ---------- -->
     <section data-panel="account" hidden>
-      <p class="hint" style="margin-bottom:12px">
-        每个注册账号一行：名下班级数、任务完成量、登记设备数、最后在线时间。
-      </p>
+      <p class="hint adm-lead">每个注册账号一行：名下班级数、任务完成量、登记设备数、最后在线时间。</p>
       <div id="adminAccountList"></div>
     </section>
 
-    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
-      <button class="btn line sm" id="adminRefresh">↻ 刷新</button>
+    <footer class="adm-foot">
+      <button class="btn line sm" id="adminRefresh">↻ 刷新数据</button>
       <button class="btn blue sm" id="adminExport">⬇️ 导出 CSV</button>
-      <button class="btn line sm" id="adminClose2">关闭</button>
-    </div>
+    </footer>
   </div>
 </div>
 

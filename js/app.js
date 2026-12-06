@@ -1998,6 +1998,8 @@ const App = {
   onSyncState(){ renderClassBar(); },
   /** 云端会话建立/恢复后：加载班级并进入第一个班级 */
   async onSessionSignedIn(){
+    // 登录态一确认就刷新顶部状态（含管理员后台按钮显隐）
+    renderCloudState();
     try{
       classes = await Cloud.loadClasses();
       let target = localStorage.getItem('ezd.lastClass');
@@ -2029,6 +2031,11 @@ function renderCloudState(){
     : '本地模式 · 数据只存在这台电脑';
   if(bl) bl.style.display = signedIn ? 'none' : '';
   if(bo) bo.style.display = signedIn ? '' : 'none';
+
+  // 管理后台按钮：只有管理员邮箱登录后才出现
+  const ad = $('#btnAdmin');
+  const admin = signedIn && typeof isAdminEmail === 'function' && isAdminEmail(Cloud.user.email);
+  if(ad) ad.style.display = admin ? '' : 'none';
 }
 
 /* ---------------- 云端启动流程 ---------------- */
@@ -2047,13 +2054,8 @@ async function startCloud(){
   if(!passed) return;
 
   if(!Cloud.user){
-    // 用户之前主动选过「先不登录」→ 尊重这个选择，不再每次弹窗打扰
-    if(store.get(LS.skipAuth, false)){
-      App.toast('本地模式 · 数据只存在这台电脑', 'warm');
-      renderClassBar();
-      return;
-    }
-    // 未登录 → 弹出登录框（教程开着就等教程关掉）
+    // 每次进来都先弹登录页 —— 登录页放在那里就是让人用的，
+    // 不再因为之前选过「先不登录」就直接跳过进主界面。
     showAuthMask();
     renderClassBar();
     return;
@@ -2062,9 +2064,11 @@ async function startCloud(){
   App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
 
   // 已登录但这台机器还没登记过 → 补一次登记
+  // 只要本机标记过「已登记」就不再打扰；指纹可能因浏览器环境变化而不同，
+  // 所以本地标记用固定值，不再拿指纹比对。
   try{
     const marked = localStorage.getItem('ezd.registered');
-    if(marked !== Device.fingerprint){
+    if(marked !== '1'){
       await openRegister(false);
     }
   }catch(e){}
@@ -2182,7 +2186,11 @@ function renderRegDevice(){
 
 async function openRegister(force){
   if(!Cloud.online || !Cloud.user){ return; }
-  // 已经登记过这台机器 → 不再打扰
+  // 本机已经登记过 → 直接跳过（force=true 时是用户主动点「重新登记」，照常弹）
+  if(!force && localStorage.getItem('ezd.registered') === '1'){
+    return;
+  }
+  // 云端查一下：这台机器已有登记信息也跳过
   try{
     const { data } = await Cloud.sb.from('devices')
       .select('id,display_name,classroom,class_name,device_type')
@@ -2239,7 +2247,7 @@ async function submitRegister(){
     const em = String(e.message||'');
     // 后台还没建表 -> 先记下，别每次进页面都弹
     if(/function|does not exist|not found|schema/i.test(em)){
-      try{ localStorage.setItem('ezd.registered', Device.fingerprint||''); }catch(x){}
+      try{ localStorage.setItem('ezd.registered', '1'); }catch(x){}
       $('#maskRegister').classList.remove('on');
       msg('后台还没启用设备登记，本次已跳过。到 Supabase 执行 supabase/schema_devices.sql');
     }else{
@@ -2250,9 +2258,9 @@ async function submitRegister(){
   }
 }
 
-/* 登记完成打个标记，下次进来不再弹 */
+/* 登记完成打个标记，下次进来不再弹（固定值，不依赖会变的指纹） */
 function markDeviceSeen(){
-  try{ localStorage.setItem('ezd.registered', Device.fingerprint||''); }catch(e){}
+  try{ localStorage.setItem('ezd.registered', '1'); }catch(e){}
 }
 
 /* ============================================================

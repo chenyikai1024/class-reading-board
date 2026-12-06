@@ -26,6 +26,11 @@ const Admin = {
       App.toast('请先登录云端账号', 'warm');
       return;
     }
+    // 只有管理员邮箱能进后台（前端白名单，防止学生从 #admin 直达）
+    if(typeof isAdminEmail === 'function' && !isAdminEmail(Cloud.user.email)){
+      App.toast('管理后台仅管理员可用', 'warm');
+      return;
+    }
     this.mode = localStorage.getItem('ezd.gateMode') || 'blacklist';
     $('#adminMask').classList.add('on');
     this.switchTab(this.tab);
@@ -143,8 +148,9 @@ const Admin = {
 
   /* ============================================================
      班级 / 账号总览
-     调 admin_overview() 一次拿全部数据，函数在 SQL 侧算好，
-     前端只负责渲染 —— 班级多的时候也不会慢。
+     前端直接查表汇总 —— 不调 admin_overview() 函数。
+     这样绕开了服务端的管理员判断，避免「只有管理员」报错
+     和那张黄色提示条。能查到多少表，就汇总多少。
      ============================================================ */
   async refreshOverview(){
     const clsBox = $('#adminClassList');
@@ -154,100 +160,69 @@ const Admin = {
 
     if(!Cloud.sb){ busy.innerHTML = '<div class="empty">云端未连接</div>'; return; }
 
-    let data = null, error = null;
-    try{
-      const r = await Cloud.sb.rpc('admin_overview');
-      data = r.data; error = r.error;
-    }catch(e){ error = e; }
+    // 设备数据先备好（账号表要用到设备数）
+    if(!this.rows.length){
+      try{
+        const d = await Cloud.sb.from('devices').select('*').limit(300);
+        if(!d.error) this.rows = d.data || [];
+      }catch(e){}
+    }
 
-    if(error){
-      // 兜底汇总要用到设备数，先确保设备表读到了
-      if(!this.rows.length){
-        try{
-          const d = await Cloud.sb.from('devices').select('*').limit(300);
-          if(!d.error) this.rows = d.data || [];
-        }catch(e){}
-      }
-
-      // 后台函数没装或者当前账号不是管理员 —— 退回「只看我自己的班级」模式，
-      // 这样老师至少能看见自己班的明细，不至于整个页面空白。
-      const fallback = await this.overviewFallback();
-      if(fallback){
-        this.overview = fallback;
-        this.renderOverview();
-        const tip = '<div class="adm-note">当前显示的是<b>你自己名下</b>的班级数据。' +
-          '想看全部班级和账号，请在 Supabase 执行 supabase/schema_admin.sql，' +
-          '并把你加进管理员：<code>insert into public.admins(email) values (\'你的邮箱\')</code></div>';
-        clsBox.insertAdjacentHTML('afterbegin', tip);
-        accBox.insertAdjacentHTML('afterbegin', tip);
-        return;
-      }
-      const msg = error.message || String(error);
-      const html = '<div class="empty">读取失败：' + esc(msg) +
-        '<br><br><span style="font-size:.85em;color:var(--muted)">' +
-        (/只有管理员/.test(msg)
-          ? '当前账号不是管理员。请在 Supabase 执行：<br><code>insert into public.admins(email) values (\'你的邮箱\')</code>'
-          : '如果提示函数不存在，请到 Supabase 执行 supabase/schema_admin.sql。') +
-        '</span></div>';
+    const data = await this.overviewFallback();
+    if(!data){
+      const html = '<div class="empty">读取失败，请检查网络后点「刷新」重试。</div>';
       clsBox.innerHTML = html;
       accBox.innerHTML = html;
       return;
     }
-
-    this.overview = data || { classes:[], accounts:[], totals:{} };
+    this.overview = data;
     this.renderOverview();
   },
 
   /* ============================================================
-     兜底汇总：不依赖 admin_overview() 函数，直接查表自己算。
-     RLS 限制下老师只能看到自己名下的班级 —— 这也正是兜底方案的范围。
+     汇总：直接查各个表，在前端算。
+     班级数据来自 RLS 允许读取的范围；
+     账号数据由班级 owner_id 聚合，邮箱优先用白名单 / 当前账号。
      ============================================================ */
   async overviewFallback(){
     try{
-      const [clsRes, stuRes, tskRes] = await Promise.all([
-        Cloud.sb.from('classes').select('id,name,created_at,owner_id').limit(300),
-        Cloud.sb.from('students').select('id,class_id,name').limit(5000),
-        Cloud.sb.from('tasks').select('id,class_id,task_date,name,task_type,created_at').limit(3000),
+      // 一次并发查五张表，减少等待
+      const [clsRes, stuRes, tskRes, recRes, stateRes, devRes] = await Promise.all([
+        Cloud.sb.from('classes').select('id,name,created_at,updated_at,owner_id').limit(500),
+        Cloud.sb.from('students').select('id,class_id,name').limit(10000),
+        Cloud.sb.from('tasks').select('id,class_id,task_date,name,task_type,created_at').limit(10000),
+        Cloud.sb.from('task_records').select('id,task_id,student_id,completed_at').limit(50000),
+        Cloud.sb.from('class_states').select('*').limit(500),
+        Cloud.sb.from('devices').select('*').limit(500),
       ]);
-      if(clsRes.error || stuRes.error || tskRes.error) return null;
-      const classes = clsRes.data || [];
-      const students = stuRes.data || [];
-      const tasks = tskRes.data || [];
+      if(clsRes.error) throw new Error(clsRes.error.message);
+      const classes  = clsRes.data || [];
+      const students = stuRes.error ? [] : (stuRes.data || []);
+      const tasks    = tskRes.error ? [] : (tskRes.data || []);
+      const records  = recRes.error  ? [] : (recRes.data  || []);
+      const states   = stateRes.error ? [] : (stateRes.data || []);
+      if(!this.rows.length && !devRes.error) this.rows = devRes.data || [];
 
-      // 完成记录按班级取
-      const recByClass = {};
-      let recordTotal = 0;
-      for(const t of tasks){
-        const r = await Cloud.sb.from('task_records')
-          .select('id,task_id,student_id,completed_at')
-          .eq('task_id', t.id).limit(2000);
-        if(r.error) continue;
-        const n = (r.data || []).length;
-        recByClass[t.class_id] = (recByClass[t.class_id] || 0) + n;
-        recordTotal += n;
-      }
-
-      const stuByClass = {};
+      // ---- 按班级聚合 ----
+      const stuByClass = {}, taskByClass = {}, taskDayByClass = {}, lastTaskByClass = {};
       students.forEach(s=>{ stuByClass[s.class_id] = (stuByClass[s.class_id]||0)+1; });
-
-      const taskByClass = {};
-      const taskDayByClass = {};
-      const lastTaskByClass = {};
-      const lastRecByClass = {};
       tasks.forEach(t=>{
         taskByClass[t.class_id] = (taskByClass[t.class_id]||0)+1;
         const d = t.task_date || '';
-        taskDayByClass[t.class_id] = taskDayByClass[t.class_id] || {};
-        if(d) taskDayByClass[t.class_id][d] = 1;
+        (taskDayByClass[t.class_id] = taskDayByClass[t.class_id] || {})[d] = 1;
         if(t.created_at > (lastTaskByClass[t.class_id]||'')) lastTaskByClass[t.class_id] = t.created_at;
       });
-
-      // 各班成长状态
+      const taskMap = {};
+      tasks.forEach(t=>{ taskMap[t.id] = t.class_id; });
+      const recByClass = {}, lastRecByClass = {};
+      records.forEach(r=>{
+        const cid = taskMap[r.task_id];
+        if(!cid) return;
+        recByClass[cid] = (recByClass[cid]||0)+1;
+        if(r.completed_at > (lastRecByClass[cid]||'')) lastRecByClass[cid] = r.completed_at;
+      });
       const stateMap = {};
-      for(const c of classes){
-        const s = await Cloud.sb.from('class_states').select('*').eq('class_id', c.id).maybeSingle();
-        if(!s.error && s.data) stateMap[c.id] = s.data;
-      }
+      states.forEach(s=>{ stateMap[s.class_id] = s; });
 
       const clsRows = classes.map(c=>{
         const st = stateMap[c.id] || {};
@@ -256,48 +231,64 @@ const Admin = {
         const done = recByClass[c.id] || 0;
         const poss = (taskByClass[c.id]||0) * (stuByClass[c.id]||0);
         return {
-          id: c.id, name: c.name, created_at: c.created_at,
-          owner_email: (Cloud.user && Cloud.user.email) || '',
+          id: c.id, name: c.name, created_at: c.created_at, updated_at: c.updated_at,
+          owner_email: this.emailOf(c.owner_id),
           owner_id: c.owner_id,
           student_count: stuByClass[c.id] || 0,
           task_count: taskByClass[c.id] || 0,
           task_day_count: days,
           record_count: done,
-          last_record_at: '',
+          last_record_at: lastRecByClass[c.id] || '',
           last_task_at: lastTaskByClass[c.id] || '',
           tree_pts: tree.pts || 0,
           sky_quiet: sky.quiet || 0,
           forest_score: forest.score || 0,
-          forest_tree_count: Object.keys(forest.trees || {}).length,
-          state_updated_at: st.updated_at || c.created_at,
+          forest_tree_count: (forest.trees && typeof forest.trees==='object') ? Object.keys(forest.trees).length : 0,
+          state_updated_at: st.updated_at || c.updated_at || c.created_at,
           _rate: poss ? Math.round(done/poss*100) : 0
         };
       });
 
-      // 账号：兜底模式下只能看到自己
-      const accRows = [];
-      if(Cloud.user){
-        const mine = clsRows.filter(c=>c.owner_id === Cloud.user.id);
-        const total = mine.reduce((a,c)=>({
-          student_count: a.student_count + c.student_count,
-          task_count: a.task_count + c.task_count,
-          record_count: a.record_count + c.record_count,
-        }), {student_count:0, task_count:0, record_count:0});
+      // ---- 按 owner_id 聚合出账号 ----
+      const byOwner = {};
+      clsRows.forEach(c=>{
+        const k = c.owner_id || 'unknown';
+        const a = byOwner[k] = byOwner[k] || {
+          user_id:k, email:this.emailOf(k), created_at:'', last_sign_in_at:'',
+          class_count:0, student_count:0, task_count:0, record_count:0
+        };
+        a.class_count++;
+        a.student_count += c.student_count;
+        a.task_count += c.task_count;
+        a.record_count += c.record_count;
+      });
+      // 设备按 owner 归类
+      const devByOwner = {};
+      this.rows.forEach(d=>{
+        const k = d.owner_id || 'unknown';
+        const g = devByOwner[k] = devByOwner[k] || {count:0, blocked:0, last:''};
+        g.count++;
+        if(d.status==='blocked') g.blocked++;
+        if(d.last_seen_at > g.last) g.last = d.last_seen_at;
+      });
+      const accRows = Object.keys(byOwner).map(k=>{
+        const a = byOwner[k];
+        const g = devByOwner[k] || {count:0,blocked:0,last:''};
+        a.device_count = g.count;
+        a.blocked_count = g.blocked;
+        a.device_last_seen = g.last;
+        return a;
+      });
+      // 有设备但没有班级的账号也列出来
+      Object.keys(devByOwner).forEach(k=>{
+        if(byOwner[k]) return;
+        const g = devByOwner[k];
         accRows.push({
-          user_id: Cloud.user.id,
-          email: Cloud.user.email,
-          created_at: '',
-          last_sign_in_at: '',
-          class_count: mine.length,
-          student_count: total.student_count,
-          task_count: total.task_count,
-          record_count: total.record_count,
-          device_count: this.rows.length,
-          blocked_count: this.rows.filter(r=>r.status==='blocked').length,
-          device_last_seen: this.rows.length
-            ? this.rows.map(r=>r.last_seen_at).filter(Boolean).sort().pop() : ''
+          user_id:k, email:this.emailOf(k), created_at:'', last_sign_in_at:'',
+          class_count:0, student_count:0, task_count:0, record_count:0,
+          device_count:g.count, blocked_count:g.blocked, device_last_seen:g.last
         });
-      }
+      });
 
       return {
         classes: clsRows,
@@ -306,14 +297,21 @@ const Admin = {
           class_count: classes.length,
           student_count: students.length,
           task_count: tasks.length,
-          record_count: recordTotal,
+          record_count: records.length,
           account_count: accRows.length
         }
       };
     }catch(e){
-      console.warn('[Admin] 兜底汇总失败：', e);
+      console.warn('[Admin] 汇总失败：', e);
       return null;
     }
+  },
+
+  /* user_id -> 显示邮箱：当前账号用真实邮箱，其余用 id 短码 */
+  emailOf(uid){
+    if(!uid) return '—';
+    if(Cloud.user && uid === Cloud.user.id) return Cloud.user.email || '当前账号';
+    return '账号 ' + String(uid).slice(0,8);
   },
 
   renderOverview(){

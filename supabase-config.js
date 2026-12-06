@@ -12,6 +12,19 @@
 const SUPABASE_URL = 'https://evuwlmjjmrzjjxatqyvi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_rtLwzXiGPk-W04sgtL6rtw_jVItA_Mb';
 
+/* 管理员白名单：只有这些邮箱登录后看得到「管理后台」按钮。
+   要加管理员，在这里加一行邮箱即可（改完要重新发布网页）。 */
+const ADMIN_EMAILS = [
+  'yikaichen24@gmail.com',
+  '13506510565@163.com'
+];
+
+/** 当前登录邮箱是不是管理员（前端判断，不依赖数据库） */
+function isAdminEmail(email){
+  const e = String(email || '').toLowerCase().trim();
+  return ADMIN_EMAILS.some(a => a.toLowerCase() === e);
+}
+
 /** 配置是否已填写完整 */
 function isConfigured() {
   return configProblem() === null;

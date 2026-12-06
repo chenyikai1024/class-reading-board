@@ -347,7 +347,42 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
 .reg-dev .mono{font-family:ui-monospace,Consolas,monospace;color:var(--ink2)}
 .reg-dev b{color:var(--ink2)}
 
-/* ---------- 设备管理后台 ---------- */
+/* ---------- 管理后台 ---------- */
+.adm-shell{max-width:1060px;padding:0;overflow:hidden}
+.adm-head{
+  display:flex;align-items:center;gap:14px;padding:20px 24px;
+  background:linear-gradient(120deg,#1e293b,#334155);
+  color:#fff;position:relative;
+}
+.adm-head::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 88% 20%,rgba(34,197,94,.35),transparent 46%);
+  pointer-events:none;
+}
+.adm-head-icon{
+  width:46px;height:46px;flex:none;display:grid;place-items:center;
+  font-size:24px;background:rgba(255,255,255,.12);border-radius:13px;
+  position:relative;z-index:1;
+}
+.adm-head-txt{position:relative;z-index:1;min-width:0}
+.adm-head-txt h3{font-size:1.24em;font-weight:900;margin:0;letter-spacing:.5px}
+.adm-head-txt p{font-size:.8em;color:#cbd5e1;margin:2px 0 0;font-weight:600}
+.adm-x{
+  position:relative;z-index:1;margin-left:auto;width:34px;height:34px;flex:none;
+  display:grid;place-items:center;border-radius:9px;color:#e2e8f0;
+  background:rgba(255,255,255,.1);font-size:1em;font-weight:800;transition:.15s;
+}
+.adm-x:hover{background:rgba(255,255,255,.22);color:#fff}
+.adm-shell > .adm-tabs,
+.adm-shell > section,
+.adm-shell > .adm-foot{margin-left:24px;margin-right:24px}
+.adm-shell > .adm-tabs{margin-top:18px}
+.adm-lead{margin:-2px 0 14px !important}
+.adm-foot{
+  display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;
+  padding:16px 0 22px;border-top:1px solid var(--line);margin-top:6px;
+}
+
 .adm-modes{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .adm-mode{
   text-align:left;padding:13px 16px;border:1.5px solid var(--line);border-radius:12px;
@@ -356,20 +391,28 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
 .adm-mode em{display:block;font-style:normal;font-size:.76em;font-weight:600;color:var(--muted);margin-top:4px}
 .adm-mode.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
 .adm-mode.on em{color:var(--green-d);opacity:.85}
-.adm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:9px;margin-bottom:14px}
+.adm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:16px}
 .adm-stat{
-  background:#f6f8fb;border:1px solid var(--line);border-radius:11px;
-  padding:11px;text-align:center;
+  background:#f6f8fb;border:1px solid var(--line);border-radius:12px;
+  padding:13px 10px;text-align:center;transition:.15s;
 }
-.adm-stat b{display:block;font-size:1.5em;font-weight:900;color:var(--ink2);line-height:1.2}
-.adm-stat span{font-size:.74em;color:var(--muted);font-weight:700}
+.adm-stat:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,24,40,.08)}
+.adm-stat b{display:block;font-size:1.6em;font-weight:900;color:var(--ink2);line-height:1.15}
+.adm-stat:nth-child(1) b{color:var(--blue)}
+.adm-stat:nth-child(2) b{color:var(--green-d)}
+.adm-stat:nth-child(3) b{color:var(--red)}
+.adm-stat:nth-child(4) b{color:var(--amber)}
+.adm-stat:nth-child(5) b{color:var(--purple)}
+.adm-stat span{font-size:.73em;color:var(--muted);font-weight:700;letter-spacing:.3px}
 .adm-table{width:100%;border-collapse:collapse;font-size:.82em}
 .adm-table th{
-  text-align:left;padding:9px 8px;border-bottom:2px solid var(--line);
-  color:var(--muted);font-weight:800;font-size:.9em;white-space:nowrap;
+  text-align:left;padding:10px 9px;border-bottom:2px solid var(--line);
+  color:var(--muted);font-weight:800;font-size:.88em;white-space:nowrap;
+  background:#f8fafc;letter-spacing:.3px;
 }
-.adm-table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
-.adm-table tr:hover td{background:#fafbfd}
+.adm-table td{padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55}
+.adm-table tbody tr:nth-child(even) td{background:#fbfcfe}
+.adm-table tr:hover td{background:#f0f6ff}
 .adm-mono{font-family:ui-monospace,Consolas,monospace;font-size:.9em;color:var(--muted);word-break:break-all}
 .adm-st{display:inline-block;padding:3px 9px;border-radius:6px;font-weight:800;font-size:.88em;white-space:nowrap}
 .adm-st.ok{background:var(--green-l);color:var(--green-d)}
