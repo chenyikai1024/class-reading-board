@@ -161,6 +161,27 @@ const Admin = {
     }catch(e){ error = e; }
 
     if(error){
+      // 兜底汇总要用到设备数，先确保设备表读到了
+      if(!this.rows.length){
+        try{
+          const d = await Cloud.sb.from('devices').select('*').limit(300);
+          if(!d.error) this.rows = d.data || [];
+        }catch(e){}
+      }
+
+      // 后台函数没装或者当前账号不是管理员 —— 退回「只看我自己的班级」模式，
+      // 这样老师至少能看见自己班的明细，不至于整个页面空白。
+      const fallback = await this.overviewFallback();
+      if(fallback){
+        this.overview = fallback;
+        this.renderOverview();
+        const tip = '<div class="adm-note">当前显示的是<b>你自己名下</b>的班级数据。' +
+          '想看全部班级和账号，请在 Supabase 执行 supabase/schema_admin.sql，' +
+          '并把你加进管理员：<code>insert into public.admins(email) values (\'你的邮箱\')</code></div>';
+        clsBox.insertAdjacentHTML('afterbegin', tip);
+        accBox.insertAdjacentHTML('afterbegin', tip);
+        return;
+      }
       const msg = error.message || String(error);
       const html = '<div class="empty">读取失败：' + esc(msg) +
         '<br><br><span style="font-size:.85em;color:var(--muted)">' +
@@ -175,6 +196,124 @@ const Admin = {
 
     this.overview = data || { classes:[], accounts:[], totals:{} };
     this.renderOverview();
+  },
+
+  /* ============================================================
+     兜底汇总：不依赖 admin_overview() 函数，直接查表自己算。
+     RLS 限制下老师只能看到自己名下的班级 —— 这也正是兜底方案的范围。
+     ============================================================ */
+  async overviewFallback(){
+    try{
+      const [clsRes, stuRes, tskRes] = await Promise.all([
+        Cloud.sb.from('classes').select('id,name,created_at,owner_id').limit(300),
+        Cloud.sb.from('students').select('id,class_id,name').limit(5000),
+        Cloud.sb.from('tasks').select('id,class_id,task_date,name,task_type,created_at').limit(3000),
+      ]);
+      if(clsRes.error || stuRes.error || tskRes.error) return null;
+      const classes = clsRes.data || [];
+      const students = stuRes.data || [];
+      const tasks = tskRes.data || [];
+
+      // 完成记录按班级取
+      const recByClass = {};
+      let recordTotal = 0;
+      for(const t of tasks){
+        const r = await Cloud.sb.from('task_records')
+          .select('id,task_id,student_id,completed_at')
+          .eq('task_id', t.id).limit(2000);
+        if(r.error) continue;
+        const n = (r.data || []).length;
+        recByClass[t.class_id] = (recByClass[t.class_id] || 0) + n;
+        recordTotal += n;
+      }
+
+      const stuByClass = {};
+      students.forEach(s=>{ stuByClass[s.class_id] = (stuByClass[s.class_id]||0)+1; });
+
+      const taskByClass = {};
+      const taskDayByClass = {};
+      const lastTaskByClass = {};
+      const lastRecByClass = {};
+      tasks.forEach(t=>{
+        taskByClass[t.class_id] = (taskByClass[t.class_id]||0)+1;
+        const d = t.task_date || '';
+        taskDayByClass[t.class_id] = taskDayByClass[t.class_id] || {};
+        if(d) taskDayByClass[t.class_id][d] = 1;
+        if(t.created_at > (lastTaskByClass[t.class_id]||'')) lastTaskByClass[t.class_id] = t.created_at;
+      });
+
+      // 各班成长状态
+      const stateMap = {};
+      for(const c of classes){
+        const s = await Cloud.sb.from('class_states').select('*').eq('class_id', c.id).maybeSingle();
+        if(!s.error && s.data) stateMap[c.id] = s.data;
+      }
+
+      const clsRows = classes.map(c=>{
+        const st = stateMap[c.id] || {};
+        const tree = st.tree_state || {}, sky = st.sky_state || {}, forest = st.forest_state || {};
+        const days = Object.keys(taskDayByClass[c.id] || {}).length;
+        const done = recByClass[c.id] || 0;
+        const poss = (taskByClass[c.id]||0) * (stuByClass[c.id]||0);
+        return {
+          id: c.id, name: c.name, created_at: c.created_at,
+          owner_email: (Cloud.user && Cloud.user.email) || '',
+          owner_id: c.owner_id,
+          student_count: stuByClass[c.id] || 0,
+          task_count: taskByClass[c.id] || 0,
+          task_day_count: days,
+          record_count: done,
+          last_record_at: '',
+          last_task_at: lastTaskByClass[c.id] || '',
+          tree_pts: tree.pts || 0,
+          sky_quiet: sky.quiet || 0,
+          forest_score: forest.score || 0,
+          forest_tree_count: Object.keys(forest.trees || {}).length,
+          state_updated_at: st.updated_at || c.created_at,
+          _rate: poss ? Math.round(done/poss*100) : 0
+        };
+      });
+
+      // 账号：兜底模式下只能看到自己
+      const accRows = [];
+      if(Cloud.user){
+        const mine = clsRows.filter(c=>c.owner_id === Cloud.user.id);
+        const total = mine.reduce((a,c)=>({
+          student_count: a.student_count + c.student_count,
+          task_count: a.task_count + c.task_count,
+          record_count: a.record_count + c.record_count,
+        }), {student_count:0, task_count:0, record_count:0});
+        accRows.push({
+          user_id: Cloud.user.id,
+          email: Cloud.user.email,
+          created_at: '',
+          last_sign_in_at: '',
+          class_count: mine.length,
+          student_count: total.student_count,
+          task_count: total.task_count,
+          record_count: total.record_count,
+          device_count: this.rows.length,
+          blocked_count: this.rows.filter(r=>r.status==='blocked').length,
+          device_last_seen: this.rows.length
+            ? this.rows.map(r=>r.last_seen_at).filter(Boolean).sort().pop() : ''
+        });
+      }
+
+      return {
+        classes: clsRows,
+        accounts: accRows,
+        totals: {
+          class_count: classes.length,
+          student_count: students.length,
+          task_count: tasks.length,
+          record_count: recordTotal,
+          account_count: accRows.length
+        }
+      };
+    }catch(e){
+      console.warn('[Admin] 兜底汇总失败：', e);
+      return null;
+    }
   },
 
   renderOverview(){
@@ -216,7 +355,8 @@ const Admin = {
           '<td>'+num(c.tree_pts)+' 分</td>' +
           '<td>'+num(c.sky_quiet)+'</td>' +
           '<td>'+num(c.forest_score)+' 分<br><span class="adm-mono">'+(c.forest_tree_count||0)+' 棵树</span></td>' +
-          '<td>'+(c.last_record_at ? timeAgo(c.last_record_at) : '—')+'</td>' +
+          '<td>'+(c.last_record_at ? timeAgo(c.last_record_at)
+                : (c.last_task_at ? timeAgo(c.last_task_at) : '—'))+'</td>' +
         '</tr>';
       });
       ch += '</tbody></table></div>';
