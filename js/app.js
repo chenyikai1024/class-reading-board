@@ -2537,12 +2537,16 @@ function initHelp(){
     mask.classList.add('on');
   };
 
-  // 首次访问自动弹
+  // 首次访问自动弹 —— 但不能盖住登录页（登录页每次进入都要显示）
   let seen = false;
   try{ seen = localStorage.getItem(HELP_KEY) === '1'; }catch(e){}
   if(!seen){
-    // 教程优先：先把可能已弹出的登录框收起来，教程关掉后再给它
-    setTimeout(()=>{ hideAuthMaskForHelp(); mask.classList.add('on'); }, 500);
+    setTimeout(()=>{
+      const auth = $('#maskAuth');
+      if(auth && auth.classList.contains('on')) return;  // 登录页优先，教程先不弹
+      hideAuthMaskForHelp();
+      mask.classList.add('on');
+    }, 500);
   }
 }
 
