@@ -108,7 +108,7 @@
       </div>
       <div class="dev-box" id="setDeviceInfo"></div>
       <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
-        <button class="btn blue" id="btnAdmin">🛡️ 设备管理后台</button>
+        <button class="btn blue" id="btnAdmin">🛡️ 管理后台</button>
         <button class="btn line" id="btnReReg">📝 重新登记这台机器</button>
       </div>
       <div class="hint" style="margin-top:9px">
@@ -394,7 +394,16 @@
 <!-- ============ 设备管理后台 ============ -->
 <div class="mask" id="adminMask">
   <div class="modal" style="max-width:1000px">
-    <h3><span>🛡️</span>设备管理</h3>
+    <h3><span>🛡️</span>管理后台</h3>
+
+    <div class="ac-tabs adm-tabs" style="margin-bottom:14px">
+      <button class="ac-tab on" data-tab="device">📱 设备</button>
+      <button class="ac-tab" data-tab="class">🏫 班级数据</button>
+      <button class="ac-tab" data-tab="account">👤 账号</button>
+    </div>
+
+    <!-- ---------- 设备 ---------- -->
+    <section data-panel="device">
     <p class="hint" style="margin-bottom:12px">
       登记过的机器都在这里。可以改它们的信息，也可以决定谁能进、谁不能进。
     </p>
@@ -404,14 +413,30 @@
       <button class="adm-mode" id="adminModeWhite">✅ 白名单模式<em>只有名单内的能进</em></button>
     </div>
     <p class="hint" id="adminModeTip" style="margin:9px 0 14px"></p>
+    <div id="adminDeviceList"></div>
+    </section>
 
-    <div style="display:flex;gap:9px;margin-bottom:12px;flex-wrap:wrap">
+    <!-- ---------- 班级数据 ---------- -->
+    <section data-panel="class" hidden>
+      <p class="hint" style="margin-bottom:12px">
+        每个班级一行：人数、任务、完成量，以及种树 / 星空 / 树林的成长数据。
+      </p>
+      <div id="adminClassList"></div>
+    </section>
+
+    <!-- ---------- 账号 ---------- -->
+    <section data-panel="account" hidden>
+      <p class="hint" style="margin-bottom:12px">
+        每个注册账号一行：名下班级数、任务完成量、登记设备数、最后在线时间。
+      </p>
+      <div id="adminAccountList"></div>
+    </section>
+
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
       <button class="btn line sm" id="adminRefresh">↻ 刷新</button>
       <button class="btn blue sm" id="adminExport">⬇️ 导出 CSV</button>
       <button class="btn line sm" id="adminClose2">关闭</button>
     </div>
-
-    <div id="adminDeviceList"></div>
   </div>
 </div>
 

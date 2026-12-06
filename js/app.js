@@ -2328,8 +2328,43 @@ function renderDeviceInfo(){
   }
 }
 
-/* 设备列表导出 CSV */
+/* 后台数据导出 CSV（按当前标签导出对应内容） */
 function exportDevices(){
+  const tab = Admin.tab || 'device';
+
+  // —— 班级 ——
+  if(tab === 'class'){
+    const o = Admin.overview || {};
+    const rows = o.classes || [];
+    if(!rows.length){ App.toast('还没有班级数据可以导出', 'warm'); return; }
+    const head = ['班级','所属账号','学生数','任务数','任务天数','完成记录','种树分','星空值','树林分','树林棵数','最后完成'];
+    const csv = [head.join(',')].concat(rows.map(r=>[
+      r.name||'', r.owner_email||'', r.student_count||0, r.task_count||0,
+      r.task_day_count||0, r.record_count||0, r.tree_pts||0, r.sky_quiet||0,
+      r.forest_score||0, r.forest_tree_count||0, r.last_record_at||''
+    ].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','))).join('\n');
+    downloadCSV(csv, '班级数据_' + todayStr() + '.csv');
+    App.toast('已导出 '+rows.length+' 个班级', 'cool');
+    return;
+  }
+
+  // —— 账号 ——
+  if(tab === 'account'){
+    const o = Admin.overview || {};
+    const rows = o.accounts || [];
+    if(!rows.length){ App.toast('还没有账号数据可以导出', 'warm'); return; }
+    const head = ['邮箱','班级数','学生数','任务数','完成记录','设备数','拦截数','注册时间','最后在线'];
+    const csv = [head.join(',')].concat(rows.map(r=>[
+      r.email||'', r.class_count||0, r.student_count||0, r.task_count||0,
+      r.record_count||0, r.device_count||0, r.blocked_count||0,
+      r.created_at||'', r.device_last_seen||r.last_sign_in_at||''
+    ].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','))).join('\n');
+    downloadCSV(csv, '账号数据_' + todayStr() + '.csv');
+    App.toast('已导出 '+rows.length+' 个账号', 'cool');
+    return;
+  }
+
+  // —— 设备 ——
   const rows = Admin.rows || [];
   if(!rows.length){ App.toast('还没有设备可以导出', 'warm'); return; }
   const head = ['状态','姓名','机器名','指纹','MAC','教室','班级','类型','内网IP','公网IP','最后出现'];
@@ -2339,13 +2374,17 @@ function exportDevices(){
     r.mac||'', r.classroom||'', r.class_name||'', r.device_type||'',
     r.local_ip||'', r.public_ip||'', r.last_seen_at||''
   ].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','))).join('\n');
+  downloadCSV(csv, '设备清单_' + todayStr() + '.csv');
+  App.toast('已导出 '+rows.length+' 条设备记录', 'cool');
+}
+
+function downloadCSV(csv, filename){
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = '设备清单_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.download = filename;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
-  App.toast('已导出 '+rows.length+' 条设备记录', 'cool');
 }
 
 document.addEventListener('DOMContentLoaded', ()=>{
@@ -2397,6 +2436,14 @@ document.addEventListener('DOMContentLoaded', ()=>{
   const amw = $('#adminModeWhite'), amb = $('#adminModeBlack');
   if(amw) amw.onclick = ()=>Admin.setMode('whitelist');
   if(amb) amb.onclick = ()=>Admin.setMode('blacklist');
+
+  // 后台标签切换（设备 / 班级 / 账号）
+  document.querySelectorAll('#adminMask .ac-tab').forEach(b=>{
+    b.onclick = async ()=>{
+      Admin.switchTab(b.dataset.tab);
+      await Admin.refresh();
+    };
+  });
 
   // 设置页 · 云端登录入口
   const bl = $('#btnCloudLogin'), bo = $('#btnCloudLogout');

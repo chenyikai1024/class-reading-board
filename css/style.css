@@ -356,7 +356,7 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
 .adm-mode em{display:block;font-style:normal;font-size:.76em;font-weight:600;color:var(--muted);margin-top:4px}
 .adm-mode.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
 .adm-mode.on em{color:var(--green-d);opacity:.85}
-.adm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+.adm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:9px;margin-bottom:14px}
 .adm-stat{
   background:#f6f8fb;border:1px solid var(--line);border-radius:11px;
   padding:11px;text-align:center;
@@ -377,6 +377,11 @@ textarea.inp{resize:vertical;min-height:110px;line-height:1.7}
 .adm-st.wait{background:#fef3c7;color:#92400e}
 .adm-ops{display:flex;gap:5px;flex-wrap:wrap}
 .adm-ops .btn.sm{padding:5px 10px;font-size:.85em}
+/* 后台表格在窄屏可以左右滑动，不会把弹窗撑破 */
+.adm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.adm-scroll .adm-table{min-width:660px}
+.adm-tabs{margin-bottom:14px}
+.adm-tabs .ac-tab{font-size:.9em;padding:9px 6px}
 
 /* ---------- 访问被拒 ---------- */
 #maskBlocked{z-index:400}
