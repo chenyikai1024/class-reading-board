@@ -16,7 +16,7 @@
 会出现一个 **「早读大屏 · 音频桥接」控制面板窗口**，同时：
 - 右下角托盘出现**绿色麦克风图标**（双击可再次打开面板）
 - 自动开启「开机自动启动」，并弹窗告知
-- 自动打开线上大屏 <https://chenyikai.netlify.app/>
+- 自动打开线上大屏 <https://chenyikai1024.github.io/class-reading-board/>
 
 ### 第 3 步：收工
 
@@ -35,7 +35,7 @@
 | 设备 | 当前实际使用的麦克风名字 |
 | 延迟 | 采集缓冲时长 + 校准后的底噪基准 |
 | 电平条 | 实时音量（说话时跳动） |
-| **打开大屏** | 打开 https://chenyikai.netlify.app/ |
+| **打开大屏** | 打开 https://chenyikai1024.github.io/class-reading-board/ |
 | **开始/停止麦克风** | 临时关掉采集（比如要开钉钉会议） |
 | **重新校准底噪** | 教室换了就重新测一次，保持安静 3 秒 |
 | **开机自动启动** | 勾选 = 开机自动跑；取消 = 每次手动双击 |
@@ -74,7 +74,7 @@
 
 ## 🌐 关于线上大屏（HTTPS）
 
-大屏现在托管在 <https://chenyikai.netlify.app/>（HTTPS）。
+大屏现在托管在 <https://chenyikai1024.github.io/class-reading-board/>（HTTPS）。
 
 浏览器默认会拦「https 页面 → ws://127.0.0.1」这种混合内容连接。
 Chrome / Edge 对**回环地址**（127.0.0.1 / localhost）放宽了判定，通常能直接连上；
@@ -82,7 +82,7 @@ Chrome / Edge 对**回环地址**（127.0.0.1 / localhost）放宽了判定，�
 
 想强制走桥接又不被拦，二选一：
 
-1. 浏览器里对 `chenyikai.netlify.app` 点「网站信息 → 不安全内容 → 允许」
+1. 浏览器里对 `chenyikai1024.github.io` 点「网站信息 → 不安全内容 → 允许」
 2. 用本地兜底地址 <http://127.0.0.1:8766/index.html> 打开
 
 前端会同时尝试 `127.0.0.1` 和 `localhost` 两个写法，覆盖不同浏览器的偏好。

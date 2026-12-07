@@ -6,7 +6,7 @@
 一个给小学 / 初中老师用的**课堂大屏**：早读时用声音"种树"，自习时用安静度"攒星星"，
 点名时点一下名字就记完成，全班一起看着屏幕，纪律和参与度都看得见。
 
-🔗 **在线体验**：<https://chenyikai.netlify.app/>
+🔗 **在线体验**：<https://chenyikai1024.github.io/class-reading-board/>
 
 ---
 
@@ -95,7 +95,7 @@
 ## 🚀 快速开始
 
 ### 只想看看效果
-直接打开 <https://chenyikai.netlify.app/> 即可，**不需要登录也能用**（数据存在本机浏览器里）。
+直接打开 <https://chenyikai1024.github.io/class-reading-board/> 即可，**不需要登录也能用**（数据存在本机浏览器里）。
 
 ### 自己部署一份
 

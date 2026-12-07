@@ -64,9 +64,9 @@ MEIPASS = getattr(sys, "_MEIPASS", None) or ""
 #   · 后面 --silent 会把 stdout 换成 devnull，但那时已经记录过了
 HAVE_CONSOLE = sys.stdout is not None
 
-# 线上大屏地址（Netlify）。网页在 HTTPS 上，
-# 本地桥接走 ws://127.0.0.1 —— 浏览器可能拦（见 README 的说明）。
-APP_URL = "https://chenyikai.netlify.app/"
+# 线上大屏地址（GitHub Pages —— Netlify 免费额度用尽后迁过来的）。
+# 网页在 HTTPS 上，本地桥接走 ws://127.0.0.1 —— 浏览器可能拦（见 README 的说明）。
+APP_URL = "https://chenyikai1024.github.io/class-reading-board/"
 
 
 def _app_dir():
@@ -1425,7 +1425,7 @@ async def run_server(args):
             _log("[桥接] 网页已断开")
 
     # 同时托管网页，省得用户还要另开一个本地服务器
-    # （主入口是 Netlify 上的 https://chenyikai.netlify.app/，
+    # （主入口是 GitHub Pages 上的 https://chenyikai1024.github.io/class-reading-board/，
     #   这个本地服务作为「万一线上打不开」的兜底）
     url = f"http://127.0.0.1:{args.http_port}/index.html"
     if args.serve:

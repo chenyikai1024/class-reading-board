@@ -64,7 +64,7 @@ echo   会弹出一个「早读大屏 · 音频桥接」控制面板窗口。
 echo   托盘右下角也有绿色麦克风图标，双击可再打开面板。
 echo.
 echo   面板里可以：
-echo     · 打开大屏（自动打开 chenyikai.netlify.app）
+echo     · 打开大屏（自动打开 chenyikai1024.github.io）
 echo     · 开始/停止麦克风
 echo     · 重新校准底噪
 echo     · 开关「开机自动启动」
