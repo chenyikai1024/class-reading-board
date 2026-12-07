@@ -1756,8 +1756,8 @@ def main():
                 ui.set_progress(100, "就绪 ✓ 可以打开大屏了")
                 # 每次启动都给一次气泡提示（不弹模态框，不打扰）
                 try:
-                    ui.notify("桥接已就绪，数据保存在本机。点「打开大屏」开始上课。",
-                              "早读大屏桥接 · 已启动")
+                    ui.notify("早读桥接已就绪 · 数据保存在本机，点「打开大屏」开始上课",
+                              "早读桥接已就绪")
                 except Exception:
                     pass
             threading.Thread(target=_progress_steps, daemon=True).start()
