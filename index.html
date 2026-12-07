@@ -36,6 +36,7 @@
       <button class="tab" data-v="sky"><span class="em">✨</span>自习星空</button>
     </nav>
     <div class="hdr-right">
+      <button class="btn line" id="btnHelp" title="使用教程"><span>📖</span>教程</button>
       <button class="btn green" id="btnSet"><span>⚙️</span>设置</button>
     </div>
   </header>
@@ -310,6 +311,30 @@
     <div id="clsMgrList"></div>
     <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:18px">
       <button class="btn green" id="clsMgrClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 使用教程 ============ -->
+<div class="mask" id="maskHelp">
+  <div class="modal helpmodal">
+    <h3><span>📖</span>使用教程</h3>
+
+    <ol class="helpsteps">
+      <li><b>选班级</b> —— 顶部班级条点一下就能切换</li>
+      <li><b>早读</b> —— 点「▶ 开始早读」会自动开启麦克风，右侧显示实时分贝；全班朗读，声音达标小树就长</li>
+      <li><b>自习</b> —— 切到「自习星空」，点「▶ 开始自习」同样自动开麦，保持安静星空就亮</li>
+      <li><b>分贝</b> —— 音量条在页面右侧，绿色区间是达标线，太吵或太安静都会提示</li>
+      <li><b>设置</b> —— 右上角「⚙️ 设置」里可以调目标音量、安静线、导入学生名单</li>
+    </ol>
+
+    <div class="helpcontact">
+      <div class="helpcontact-lb">制作</div>
+      <div class="helpcontact-name">26级7班 陈奕铠</div>
+    </div>
+
+    <div class="helprow">
+      <button class="btn green" id="helpClose">我知道了</button>
     </div>
   </div>
 </div>
