@@ -107,7 +107,7 @@ function renderClassBar(){
   const bar = $('#classBar');
   if(!bar) return;
   if(!Cloud.online){
-    bar.innerHTML = '<span class="cbar-off">☁️ 未登录云端 · 数据保存在本机</span>';
+    bar.innerHTML = '<span class="cbar-off">💾 本地模式 · 数据只保存在这台电脑</span>';
     return;
   }
   const opts = classes.map(c =>
@@ -454,12 +454,6 @@ $('#tabs').addEventListener('click', e=>{
   switchView(b.dataset.v);
 });
 $('#btnSet').onclick = ()=>{ switchView('set'); };
-$('#btnLogout').onclick = async ()=>{
-  if(!confirm('确定退出登录吗？')) return;
-  await Cloud.flushNow();
-  await Cloud.signOut();
-  location.reload();
-};
 $('#btnBack').onclick = ()=>{ switchView('tree'); };
 $('#btnBig').onclick = ()=>{
   document.body.classList.toggle('big');
@@ -2083,30 +2077,12 @@ function renderCloudState(){
   if(ad) ad.style.display = admin ? '' : 'none';
 }
 
-/* ---------------- 云端启动流程 ---------------- */
+/* ---------------- 本地启动流程 ---------------- */
 async function startCloud(){
   renderClassBar();
-  if(!window.supabase || !isConfigured()){
-    const why = (typeof configProblem === 'function') ? configProblem() : null;
-    App.toast(why ? ('未配置 Supabase：' + why) : '未配置 Supabase，当前为本地模式', 'warm');
-    console.warn('[Config] Supabase 配置问题：', why || 'supabase-js 未加载');
-    return;
-  }
   await Cloud.init();
-
-  // 闸门：不管登不登录，先问后台这台机器能不能进
-  const passed = await checkDeviceGate();
-  if(!passed) return;
-
-  // 不再弹登录页 —— 进来先放一段进入动画，然后直接进主界面。
-  // 之前登录过的话 Cloud.init() 会自动恢复会话，云端数据照常用；
-  // 没登录过就是本地模式，数据只存在这台电脑，不再打扰老师。
-  renderClassBar();
-  if(Cloud.user){
-    await App.onSessionSignedIn();
-    App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
-  }
-  // 设备登记也不再自动弹窗 —— 设置页里有「重新登记这台机器」，需要时再点。
+  // 纯本地模式：不联网、不登录、没有设备闸门。
+  // 数据都在这台电脑的 localStorage 里，打开就能用。
 }
 
 /* ============================================================
@@ -2452,78 +2428,10 @@ function downloadCSV(csv, filename){
 }
 
 document.addEventListener('DOMContentLoaded', ()=>{
-  const si = $('#authSignIn'), su = $('#authSignUp'), sk = $('#authSkip');
-  if(si) si.onclick = ()=>doAuth('signin');
-  if(su) su.onclick = ()=>doAuth('signup');
-  if(sk) sk.onclick = ()=>{
-    // 记住「这次不登录」→ 以后打开不再打扰，需要时可从设置里重新登录
-    store.set(LS.skipAuth, true);
-    $('#maskAuth').classList.remove('on');
-    App.toast('已切换为本地模式 · 数据只存在这台电脑','warm');
-    renderClassBar();
-  };
   const gk = $('#guideOk');
   if(gk) gk.onclick = ()=>$('#guideMask').classList.remove('on');
   const cm = $('#clsMgrClose');
   if(cm) cm.onclick = ()=>$('#maskClsMgr').classList.remove('on');
-  const am = $('#maskAuth');
-  if(am) am.onclick = e=>{ if(e.target.id==='maskAuth' && Cloud.online===false && window.supabase && isConfigured()) {} };
-
-  // 登录 / 注册 标签切换
-  document.querySelectorAll('.ac-tab').forEach(b=>{
-    b.onclick = ()=>switchAuthTab(b.dataset.a);
-  });
-
-  // 设备登记
-  const rb = $('#regSubmit');
-  if(rb) rb.onclick = ()=>submitRegister();
-  const rl = $('#regLater');
-  if(rl) rl.onclick = ()=>{ $('#maskRegister').classList.remove('on'); };
-  document.querySelectorAll('#regType .seg-b').forEach(b=>{
-    b.onclick = ()=>{
-      document.querySelectorAll('#regType .seg-b').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on');
-      $('#regTypeVal').value = b.dataset.v;
-    };
-  });
-
-  // 设备管理后台
-  const ad = $('#btnAdmin');
-  if(ad) ad.onclick = ()=>Admin.open();
-  if(location.hash === '#admin') setTimeout(()=>Admin.open(), 800);
-  const rg = $('#btnReReg');
-  if(rg) rg.onclick = ()=>openRegister(true);
-  const ac2 = $('#adminClose2');
-  if(ac2) ac2.onclick = ()=>Admin.close();
-  const ar = $('#adminRefresh');
-  if(ar) ar.onclick = ()=>Admin.refresh();
-  const ae = $('#adminExport');
-  if(ae) ae.onclick = ()=>exportDevices();
-  const amw = $('#adminModeWhite'), amb = $('#adminModeBlack');
-  if(amw) amw.onclick = ()=>Admin.setMode('whitelist');
-  if(amb) amb.onclick = ()=>Admin.setMode('blacklist');
-
-  // 后台标签切换（设备 / 班级 / 账号）
-  document.querySelectorAll('#adminMask .ac-tab').forEach(b=>{
-    b.onclick = async ()=>{
-      Admin.switchTab(b.dataset.tab);
-      await Admin.refresh();
-    };
-  });
-
-  // 设置页 · 云端登录入口
-  const bl = $('#btnCloudLogin'), bo = $('#btnCloudLogout');
-  if(bl) bl.onclick = ()=>{
-    store.set(LS.skipAuth, false);     // 允许再次弹出登录框
-    showAuthMask();
-  };
-  if(bo) bo.onclick = async ()=>{
-    try{ await Cloud.signOut(); }catch(e){}
-    store.set(LS.skipAuth, false);
-    renderCloudState();
-    App.toast('已退出云端登录', 'warm');
-  };
-  renderCloudState();
 
   initHelp();
 });

@@ -326,7 +326,11 @@ body{
    分贝状态栏移到右侧
    原来 meter 横在内容顶部，现在竖排在右边，主画布更宽。
    ============================================================ */
-#v-tree, #v-sky{
+/* 兜底：非当前视图一律不显示（前面的 grid 规则可能覆盖 .view 的 none） */
+.view:not(.on){display:none !important}
+
+/* 只对当前显示的视图生效 —— 不能覆盖 .view 的 display:none */
+#v-tree.on, #v-sky.on{
   display:grid;
   grid-template-columns:minmax(0,1fr) 268px;
   gap:16px;align-items:start;
@@ -354,7 +358,7 @@ body{
 
 /* 窄屏退回上下布局 */
 @media (max-width:1100px){
-  #v-tree, #v-sky{display:block}
+  #v-tree.on, #v-sky.on{display:block}
   #v-tree > .meter, #v-sky > .meter{
     position:static;margin-bottom:16px;
     flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px;

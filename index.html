@@ -39,7 +39,6 @@
       <span class="src-badge off" id="micSource">麦克风未开</span>
       <button class="btn line" id="btnHelp" title="使用教程"><span>📖</span>教程</button>
       <button class="btn line" id="btnBig"><span>🖥️</span>大屏模式</button>
-      <button class="btn line" id="btnLogout" title="退出登录"><span>🚪</span>退出</button>
       <button class="btn green" id="btnSet"><span>⚙️</span>设置</button>
     </div>
   </header>
@@ -103,28 +102,19 @@
       <div class="hr"></div>
 
       <div class="card-h" style="margin-bottom:8px">
-        <div class="ttl"><span>☁️</span>云端数据</div>
-        <div class="sub" id="cloudState">本地模式</div>
+        <div class="ttl"><span>💾</span>数据存储</div>
+        <div class="sub">纯本地模式</div>
       </div>
-      <div class="hint">登录后数据会存到云端，换台电脑打开也能接着用。不登录也能正常用，只是数据只保存在这台电脑上。</div>
-      <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
-        <button class="btn blue" id="btnCloudLogin">🔑 登录 / 注册云端</button>
-        <button class="btn line" id="btnCloudLogout" style="display:none">🚪 退出云端登录</button>
-      </div>
+      <div class="hint">这个大屏不需要联网、不登录。所有名单和成长数据都只保存在这台电脑的浏览器里，打开就能用。</div>
       <div class="hr"></div>
 
       <div class="card-h" style="margin-bottom:8px">
         <div class="ttl"><span>🖥️</span>本机信息</div>
-        <div class="sub">后台按这个认机器</div>
+        <div class="sub">装了桥接可读取设备信息</div>
       </div>
       <div class="dev-box" id="setDeviceInfo"></div>
-      <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
-        <button class="btn blue" id="btnAdmin">🛡️ 管理后台</button>
-        <button class="btn line" id="btnReReg">📝 重新登记这台机器</button>
-      </div>
       <div class="hint" style="margin-top:9px">
         装了「早读桥接」的教室机可以读到 MAC 地址和系统信息，没装就只能用浏览器特征。
-        想防止学生把网址拷走，到设备管理后台把模式切到「白名单」。
       </div>
     </div>
   </section>
@@ -315,154 +305,6 @@
   </div>
 </div>
 
-<!-- ============ 登录 / 注册 ============ -->
-<div class="mask authfull" id="maskAuth">
-  <div class="authbg"></div>
-  <div class="authwrap">
-    <!-- 左边：这是什么 -->
-    <div class="authintro">
-      <div class="ai-mark">🌿</div>
-      <h1>班级早读自习激励大屏</h1>
-      <p class="ai-lead">给早读和自习用的教室大屏。说话有回响，种树能长大；安静有星星，点名有进度。</p>
-      <ul class="ai-list">
-        <li><b>早读种树</b>　声音达到标准，树就往上长；声音太大会把树吓到</li>
-        <li><b>自习星空</b>　越安静星星越多，屏幕上就是全班的学习状态</li>
-        <li><b>任务点名</b>　写下任务，点名字打勾，随机点名抽查</li>
-        <li><b>班级小树林</b>　每个人一座树，树上长的是他自己的早读量</li>
-      </ul>
-      <div class="ai-foot">温州市实验中学教育集团府东分校　2026 级 7 班　陈奕铠</div>
-    </div>
-
-    <!-- 右边：登录 -->
-    <div class="authcard">
-      <div class="ac-tabs">
-        <button class="ac-tab on" data-a="in">登录</button>
-        <button class="ac-tab" data-a="up">注册</button>
-      </div>
-
-      <div class="ac-pane" data-p="in">
-        <p class="ac-hint">登录后班级数据存在云端，换台电脑接着用。</p>
-        <div class="slide" style="padding:6px 0"><label>邮箱</label><input class="inp" id="authEmail" type="email" placeholder="teacher@example.com" style="flex:1"></div>
-        <div class="slide" style="padding:6px 0"><label>密码</label><input class="inp" id="authPass" type="password" placeholder="至少 6 位" style="flex:1"></div>
-        <div id="authMsg" class="hint" style="color:var(--red);margin:8px 0 0"></div>
-        <button class="btn green big" id="authSignIn" style="width:100%;margin-top:14px">登录</button>
-        <button class="btn line" id="authSkip" style="width:100%;margin-top:9px">先不登录，仅使用本机数据</button>
-      </div>
-
-      <div class="ac-pane" data-p="up" style="display:none">
-        <p class="ac-hint">注册后填一份登记信息，这台机器就能被后台认出来。</p>
-        <div class="slide" style="padding:6px 0"><label>邮箱</label><input class="inp" id="signEmail" type="email" placeholder="teacher@example.com" style="flex:1"></div>
-        <div class="slide" style="padding:6px 0"><label>密码</label><input class="inp" id="signPass" type="password" placeholder="至少 6 位" style="flex:1"></div>
-        <div id="signMsg" class="hint" style="color:var(--red);margin:8px 0 0"></div>
-        <button class="btn green big" id="authSignUp" style="width:100%;margin-top:14px">注册新账号</button>
-      </div>
-
-      <div class="ac-dev" id="authDevice"></div>
-    </div>
-  </div>
-</div>
-
-<!-- ============ 设备登记（首次注册后强制填写） ============ -->
-<div class="mask" id="maskRegister">
-  <div class="modal" style="max-width:680px">
-    <h3><span>🖥️</span>登记这台机器</h3>
-    <p class="hint" style="margin-bottom:14px">
-      填完这一份，后台就能认出这是哪台机器。以后有人把网址复制到自己电脑上，
-      你在后台一查就知道是谁的机器。
-    </p>
-
-    <div class="reg-grid">
-      <div class="slide"><label>姓名 <b class="req">*</b></label>
-        <input class="inp" id="regName" placeholder="你的姓名，如：陈奕铠"></div>
-
-      <div class="slide"><label>这台机器是 <b class="req">*</b></label>
-        <div class="seg" id="regType">
-          <button class="seg-b on" data-v="教室一体机">教室一体机</button>
-          <button class="seg-b" data-v="个人电脑">个人电脑</button>
-        </div>
-        <input type="hidden" id="regTypeVal" value="教室一体机"></div>
-
-      <div class="slide"><label>在几零几 <b class="req">*</b></label>
-        <input class="inp" id="regRoom" placeholder="如：3-02 或 三楼02"></div>
-
-      <div class="slide"><label>班级 <b class="req">*</b></label>
-        <input class="inp" id="regClass" placeholder="如：2026级7班"></div>
-
-      <div class="slide" style="grid-column:1/-1"><label>给这台机器起个名字</label>
-        <input class="inp" id="regLabel" placeholder="如：7班教室一体机（可不填）"></div>
-    </div>
-
-    <div class="reg-dev" id="regDevice"></div>
-    <div id="regMsg" class="hint" style="color:var(--red);margin:10px 0 0"></div>
-
-    <div style="display:flex;gap:9px;margin-top:18px;flex-wrap:wrap">
-      <button class="btn green big" id="regSubmit" style="flex:1">完成登记，进入</button>
-      <button class="btn line" id="regLater">稍后再填</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============ 管理后台 ============ -->
-<div class="mask" id="adminMask">
-  <div class="modal adm-shell">
-    <header class="adm-head">
-      <div class="adm-head-icon">🛡️</div>
-      <div class="adm-head-txt">
-        <h3>管理后台</h3>
-        <p>设备管控 · 班级数据 · 账号总览</p>
-      </div>
-      <button class="adm-x" id="adminClose2" title="关闭">✕</button>
-    </header>
-
-    <div class="ac-tabs adm-tabs">
-      <button class="ac-tab on" data-tab="device">📱 设备</button>
-      <button class="ac-tab" data-tab="class">🏫 班级数据</button>
-      <button class="ac-tab" data-tab="account">👤 账号</button>
-    </div>
-
-    <!-- ---------- 设备 ---------- -->
-    <section data-panel="device">
-      <p class="hint adm-lead">登记过的机器都在这里。可以决定谁能进、谁不能进。</p>
-      <div class="adm-modes">
-        <button class="adm-mode" id="adminModeBlack">🚫 黑名单模式<em>名单内的拦截，其他都能进</em></button>
-        <button class="adm-mode" id="adminModeWhite">✅ 白名单模式<em>只有名单内的能进</em></button>
-      </div>
-      <p class="hint" id="adminModeTip" style="margin:9px 0 14px"></p>
-      <div id="adminDeviceList"></div>
-    </section>
-
-    <!-- ---------- 班级数据 ---------- -->
-    <section data-panel="class" hidden>
-      <p class="hint adm-lead">每个班一行：人数、任务、完成量，以及种树 / 星空 / 树林的成长数据。</p>
-      <div id="adminClassList"></div>
-    </section>
-
-    <!-- ---------- 账号 ---------- -->
-    <section data-panel="account" hidden>
-      <p class="hint adm-lead">每个注册账号一行：名下班级数、任务完成量、登记设备数、最后在线时间。</p>
-      <div id="adminAccountList"></div>
-    </section>
-
-    <footer class="adm-foot">
-      <button class="btn line sm" id="adminRefresh">↻ 刷新数据</button>
-      <button class="btn blue sm" id="adminExport">⬇️ 导出 CSV</button>
-    </footer>
-  </div>
-</div>
-
-<!-- ============ 访问被拒 ============ -->
-<div class="mask" id="maskBlocked">
-  <div class="modal blockedbox">
-    <div class="bb-icon">🚫</div>
-    <h3>这台机器暂时不能用</h3>
-    <p class="bb-why" id="blockedWhy">后台已把这台设备加入黑名单。</p>
-    <div class="bb-info" id="blockedInfo"></div>
-    <p class="hint" style="margin-top:14px">
-      如果这是误操作，请找管理老师解封。
-    </p>
-  </div>
-</div>
-
 <!-- ============ 班级管理 ============ -->
 <div class="mask" id="maskClsMgr">
   <div class="modal">
@@ -516,12 +358,9 @@
 <!-- ============ 提示条 ============ -->
 <div class="appToast" id="appToast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="supabase-config.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/bridge.js"></script>
 <script src="js/device.js"></script>
-<script src="js/admin.js"></script>
 <script src="js/app.js"></script>
 
 
