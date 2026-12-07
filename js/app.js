@@ -455,14 +455,6 @@ $('#tabs').addEventListener('click', e=>{
 });
 $('#btnSet').onclick = ()=>{ switchView('set'); };
 $('#btnBack').onclick = ()=>{ switchView('tree'); };
-$('#btnBig').onclick = ()=>{
-  document.body.classList.toggle('big');
-  const on = document.body.classList.contains('big');
-  $('#btnBig').innerHTML = on ? '🖥️ 退出大屏' : '🖥️ 大屏模式';
-  if(on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
-  else if(!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  resizeAll();
-};
 
 /* ---------------- bubbles ---------------- */
 function bubble(el, text, kind, ms){
@@ -2335,10 +2327,10 @@ function showBlocked(g){
   if(i.localIP) rows.push(['内网 IP', '<span class="mono">'+esc(i.localIP)+'</span>']);
   if(i.publicIP) rows.push(['公网 IP', '<span class="mono">'+esc(i.publicIP)+'</span>']);
   if(s.os) rows.push(['系统', esc(s.os)]);
-  $('#blockedInfo').innerHTML = rows.map(r=>'<div><b>'+r[0]+'</b>　'+r[1]+'</div>').join('');
-  $('#maskBlocked').classList.add('on');
-  $('#maskAuth').classList.remove('on');
-  $('#maskHelp').classList.remove('on');
+  const bi = $('#blockedInfo'); if(bi) bi.innerHTML = rows.map(r=>'<div><b>'+r[0]+'</b>　'+r[1]+'</div>').join('');
+  const mb = $('#maskBlocked'); if(mb) mb.classList.add('on');
+  const ma = $('#maskAuth'); if(ma) ma.classList.remove('on');
+  const mh = $('#maskHelp'); if(mh) mh.classList.remove('on');
 }
 
 /* ============================================================

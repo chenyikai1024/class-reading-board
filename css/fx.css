@@ -452,6 +452,41 @@ body{
 .guide-foot{margin-top:18px}
 .guide-foot .btn{width:100%}
 
+/* ============================================================
+   头部压缩 + 主体放大
+   上面尽量小，把屏幕留给下面的画布。
+   ============================================================ */
+.wrap{padding:10px 14px 30px;max-width:1600px}
+.hdr{
+  padding:7px 12px;margin-bottom:10px;gap:12px;
+  border-radius:11px;
+}
+.brand .logo{font-size:22px}
+.brand h1{font-size:1.05em;line-height:1.2}
+.brand .sub{font-size:.68em;margin-top:0}
+.tabs{gap:6px;margin-left:4px}
+.tab{padding:5px 12px;font-size:.82em;border-width:1.5px}
+.tab .em{font-size:1.05em}
+.hdr-right .btn{padding:6px 12px;font-size:.82em}
+.classbar{margin-bottom:10px}
+
+/* 主体：卡片内边距收紧，画布更宽更高 */
+.card, .panel{padding:12px 14px;margin-bottom:12px}
+.card-h{margin-bottom:8px}
+.card-h .ttl{font-size:.98em}
+.stage{border-radius:10px}
+/* 让画布在高分屏上占据更多纵向空间 */
+#v-tree .stage canvas, #v-sky .stage canvas{width:100%}
+.stats{gap:9px;margin-top:10px}
+.stat{padding:8px 10px}
+.stat .v{font-size:1.45em}
+.rules{margin-top:8px;font-size:.74em}
+.sky-grid{grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+
+/* 分贝侧栏也跟着收紧一点 */
+#v-tree.on, #v-sky.on{grid-template-columns:minmax(0,1fr) 250px;gap:12px}
+#v-tree > .meter, #v-sky > .meter{padding:14px 13px;gap:11px;top:74px}
+
 /* ---------- 晕动敏感 / 低性能 ---------- */
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
