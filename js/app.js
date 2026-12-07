@@ -1972,6 +1972,16 @@ async function toggleMic(btnId, txtId){
   renderMicSource();
 }
 
+/* 桥接就绪提示：自动弹出、几秒后自己收起，不挡操作 */
+let _bridgeReadyShown = false;
+function showBridgeReady(){
+  const el = $('#bridgeReady');
+  if(!el) return;
+  el.classList.add('on');
+  clearTimeout(showBridgeReady._t);
+  showBridgeReady._t = setTimeout(()=>el.classList.remove('on'), 4200);
+}
+
 /** 在界面上显示当前用的是哪种采集方式 */
 function renderMicSource(){
   const el = $('#micSource');
@@ -2001,6 +2011,11 @@ if(typeof Bridge !== 'undefined'){
       // 桥接断了 → 回退到浏览器麦克风
       mic.mode = 'analyser';
       mic.on = false;
+    }
+    // 桥接首次连上 → 自动弹一次「早读桥接已就绪」
+    if(mode === 'bridge' && !_bridgeReadyShown){
+      _bridgeReadyShown = true;
+      showBridgeReady();
     }
     renderMicSource();
     console.log('[Bridge]', text);
