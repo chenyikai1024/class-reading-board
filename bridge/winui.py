@@ -92,11 +92,14 @@ ID_MIC = 1002
 ID_CAL = 1003
 ID_AUTO = 1004
 ID_EXIT = 1005
+ID_DESKTOP = 1006      # 创建桌面快捷方式
+ID_PROGRESS = 1007     # 安装/初始化进度条
 ID_TRAY_OPEN = 2001
 ID_TRAY_MIC = 2002
 ID_TRAY_CAL = 2003
 ID_TRAY_AUTO = 2004
 ID_TRAY_EXIT = 2005
+ID_TRAY_DESKTOP = 2006
 
 BM_GETCHECK = 0x00F0
 BM_SETCHECK = 0x00F1
@@ -346,6 +349,9 @@ class WinUI:
         self._mic_on = True
         self._autostart = False
         self._last_level = 0.0
+        self._progress = 0          # 安装进度 0..100
+        self._progress_text = ""
+        self.on_make_desktop = None  # 由 bridge.py 注入
 
     # ── 生命周期 ───────────────────────────────────────
     def start(self):
@@ -378,7 +384,7 @@ class WinUI:
         self.hwnd = user32.CreateWindowExW(
             0, self._class_name, "早读大屏 · 音频桥接",
             WS_OVERLAPPEDWINDOW,
-            CW_USEDEFAULT, CW_USEDEFAULT, 420, 300,
+            CW_USEDEFAULT, CW_USEDEFAULT, 460, 370,
             None, None, hinst, None)
         if not self.hwnd:
             raise RuntimeError("CreateWindowExW 失败")
@@ -403,24 +409,33 @@ class WinUI:
             self._hwnds[cid] = h
             return h
 
-        mk("早读大屏 · 音频桥接", ID_TITLE, 0, 16, 12, 380, 24)
-        mk("状态：", ID_STATUS, 0, 16, 46, 380, 20)
-        mk("设备：", ID_DEVICE, 0, 16, 70, 380, 20)
-        mk("延迟：", ID_LATENCY, 0, 16, 94, 380, 20)
+        mk("🌿 早读大屏 · 音频桥接", ID_TITLE, 0, 18, 14, 410, 26)
+        mk("状态：", ID_STATUS, 0, 18, 48, 410, 20)
+        mk("设备：", ID_DEVICE, 0, 18, 70, 410, 20)
+        mk("延迟：", ID_LATENCY, 0, 18, 92, 410, 20)
 
-        # 电平条：用 STATIC 画背景，WM_PAINT 里画进度
-        self._meter_hwnd = mk("", ID_METER, 0, 16, 120, 380, 18)
+        # 实时电平条
+        mk("实时音量", ID_HINT, 0, 18, 120, 100, 18)
+        self._meter_hwnd = mk("", ID_METER, 0, 112, 119, 316, 20)
 
-        mk("打开大屏", ID_OPEN, BS_PUSHBUTTON, 16, 156, 112, 30, "BUTTON")
-        mk("开始/停止麦克风", ID_MIC, BS_PUSHBUTTON, 136, 156, 130, 30, "BUTTON")
-        mk("重新校准底噪", ID_CAL, BS_PUSHBUTTON, 274, 156, 122, 30, "BUTTON")
+        # 安装进度条
+        mk("初始化", ID_HINT, 0, 18, 150, 100, 18)
+        self._progress_hwnd = mk("", ID_PROGRESS, 0, 112, 149, 316, 20)
+        self._progress_label = mk("", ID_STATUS, 0, 18, 172, 410, 18)
+
+        # 主操作
+        mk("打开大屏", ID_OPEN, BS_PUSHBUTTON, 18, 200, 104, 32, "BUTTON")
+        mk("开始/停止麦克风", ID_MIC, BS_PUSHBUTTON, 130, 200, 148, 32, "BUTTON")
+        mk("重新校准", ID_CAL, BS_PUSHBUTTON, 286, 200, 142, 32, "BUTTON")
+
+        mk("一键安装", ID_DESKTOP, BS_PUSHBUTTON, 18, 240, 194, 32, "BUTTON")
+        mk("退出程序", ID_EXIT, BS_PUSHBUTTON, 220, 240, 208, 32, "BUTTON")
 
         # 开机自启复选框
-        self._auto_hwnd = mk("开机自动启动", ID_AUTO, BS_AUTOCHECKBOX,
-                             16, 200, 200, 24, "BUTTON")
+        self._auto_hwnd = mk("开机自动启动（推荐）", ID_AUTO, BS_AUTOCHECKBOX,
+                             18, 282, 300, 24, "BUTTON")
 
-        mk("关闭本程序", ID_EXIT, BS_PUSHBUTTON, 16, 238, 112, 30, "BUTTON")
-        mk("双击托盘图标可打开此窗口", ID_HINT, 0, 140, 244, 240, 20)
+        mk("双击托盘图标可打开此窗口 · 数据保存在本机", ID_HINT, 0, 18, 314, 410, 18)
 
     # ── 托盘 ───────────────────────────────────────────
     def _add_tray(self):
@@ -516,6 +531,8 @@ class WinUI:
                     want = 0xF0  # BM_GETCHECK
                     cur = user32.SendMessageW(self._auto_hwnd, BM_GETCHECK, 0, 0)
                     self.on_toggle_autostart(bool(cur))
+                elif cid == ID_DESKTOP:
+                    if self.on_make_desktop: self.on_make_desktop()
                 elif cid == ID_EXIT:
                     self.on_exit()
                 return 0
@@ -525,7 +542,10 @@ class WinUI:
                 return 0
 
             if msg == WM_PAINT:
-                self._paint()
+                if hwnd == getattr(self, '_progress_hwnd', None):
+                    self._paint_progress()
+                else:
+                    self._paint()
                 return 0
 
             if msg == WM_CLOSE:
@@ -602,6 +622,42 @@ class WinUI:
         finally:
             user32.EndPaint(self._meter_hwnd, None)
 
+    def set_progress(self, value, text=""):
+        """设置安装进度 0..100，界面实时刷新"""
+        self._progress = max(0, min(100, int(value)))
+        self._progress_text = text or ""
+        try:
+            if self._progress_label:
+                user32.SetWindowTextW(self._progress_label,
+                                      self._progress_text or f"进度 {self._progress}%")
+            if self._progress_hwnd:
+                user32.InvalidateRect(self._progress_hwnd, None, False)
+        except Exception:
+            pass
+
+    def _paint_progress(self):
+        hdc = user32.BeginPaint(self._progress_hwnd, None)
+        try:
+            if not hdc: return
+            rect = wintypes.RECT()
+            user32.GetClientRect(self._progress_hwnd, ctypes.byref(rect))
+            w, h = rect.right - rect.left, rect.bottom - rect.top
+
+            br_bg = gdi32.CreateSolidBrush(0x00F0F0F0)
+            gdi32.SelectObject(hdc, br_bg)
+            user32.FillRect(hdc, ctypes.byref(rect), br_bg)
+            gdi32.DeleteObject(br_bg)
+
+            if self._progress > 0:
+                bw = int(w * self._progress / 100.0)
+                # BGR: 绿色 0x00B0E060
+                br = gdi32.CreateSolidBrush(0x00B0E060)
+                r2 = wintypes.RECT(0, 0, bw, h)
+                user32.FillRect(hdc, ctypes.byref(r2), br)
+                gdi32.DeleteObject(br)
+        finally:
+            user32.EndPaint(self._progress_hwnd, None)
+
     # ── 托盘右键菜单 ───────────────────────────────────
     def _show_tray_menu(self):
         try:
@@ -610,6 +666,7 @@ class WinUI:
             user32.AppendMenuW(menu, MF_STRING, ID_TRAY_MIC,
                                "停止麦克风" if self._mic_on else "启动麦克风")
             user32.AppendMenuW(menu, MF_STRING, ID_TRAY_CAL, "重新校准底噪（3 秒）")
+            user32.AppendMenuW(menu, MF_STRING, ID_TRAY_DESKTOP, "创建桌面快捷方式")
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             user32.AppendMenuW(
                 menu,
@@ -633,6 +690,8 @@ class WinUI:
                 self.on_toggle_mic(self._mic_on)
             elif cmd == ID_TRAY_CAL:
                 self.on_calibrate()
+            elif cmd == ID_TRAY_DESKTOP:
+                if self.on_make_desktop: self.on_make_desktop()
             elif cmd == ID_TRAY_AUTO:
                 self.on_toggle_autostart(not self._autostart)
             elif cmd == ID_TRAY_EXIT:

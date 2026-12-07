@@ -107,6 +107,54 @@ const Bridge = {
     });
   },
 
+  /* ============================================================
+     数据持久化 —— 把网页数据存到桥接的本地文件
+     桥接在 8766 端口提供 /api/data（GET 读 / POST 写）。
+     网页在 Netlify(https) 上时要访问 http://127.0.0.1，属跨源，
+     桥接已经开了 CORS，浏览器放行。
+     ============================================================ */
+  dataPorts: [8766, 8765],
+  dataHosts: ['127.0.0.1', 'localhost'],
+
+  async _apiBase(){
+    // 优先用之前 WS 连上的那个地址对应的 HTTP 端口，没有就扫一遍
+    for(const host of this.dataHosts){
+      for(const port of this.dataPorts){
+        try{
+          const r = await fetch(`http://${host}:${port}/api/health`, { signal: AbortSignal.timeout ? AbortSignal.timeout(700) : undefined });
+          if(r.ok) return `http://${host}:${port}`;
+        }catch(e){}
+      }
+    }
+    return null;
+  },
+
+  /** 从桥接读整包数据；没桥接返回 null */
+  async loadData(){
+    const base = await this._apiBase();
+    if(!base) return null;
+    try{
+      const r = await fetch(base + '/api/data', { cache:'no-store' });
+      const j = await r.json();
+      return (j && j.ok && j.data) ? j.data : null;
+    }catch(e){ return null; }
+  },
+
+  /** 把整包数据写到桥接；返回是否成功 */
+  async saveData(obj){
+    const base = await this._apiBase();
+    if(!base) return false;
+    try{
+      const r = await fetch(base + '/api/data', {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify(obj)
+      });
+      const j = await r.json();
+      return !!(j && j.ok);
+    }catch(e){ return false; }
+  },
+
   /** 断开 */
   disconnect(){
     try{ this.ws && this.ws.close(); }catch(e){}

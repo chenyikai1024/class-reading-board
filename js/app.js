@@ -13,9 +13,51 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){
     try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
-    Cloud.onLocalWrite(k, v);          // 云端模式下同步到 Supabase
+    Cloud.onLocalWrite(k, v);
+    scheduleBridgeSave();              // 双写到桥接的本地文件（防抖）
   }
 };
+
+/* ---------------- 桥接本地存储 ----------------
+   桥接开着时，把 LS 里的所有键打包写到它的 data.json。
+   这样换浏览器、清缓存都不丢。桥接没开就只用 localStorage。 */
+let _bridgeSaveTimer = null;
+let _bridgeStoreReady = false;
+function scheduleBridgeSave(){
+  if(typeof Bridge === 'undefined') return;
+  clearTimeout(_bridgeSaveTimer);
+  _bridgeSaveTimer = setTimeout(async ()=>{
+    if(!_bridgeStoreReady) return;
+    const pack = {};
+    Object.keys(LS).forEach(k=>{
+      try{ const v = localStorage.getItem(LS[k]); if(v!=null) pack[LS[k]] = JSON.parse(v); }catch(e){}
+    });
+    await Bridge.saveData(pack);
+  }, 600);
+}
+
+/** 启动时从桥接恢复数据（异步） */
+async function restoreBridgeData(){
+  if(typeof Bridge === 'undefined') return;
+  const pack = await Bridge.loadData();
+  if(!pack || !Object.keys(pack).length) return;
+  let changed = false;
+  Object.keys(LS).forEach(k=>{
+    const key = LS[k];
+    if(pack[key] != null){
+      try{
+        const old = localStorage.getItem(key);
+        const val = JSON.stringify(pack[key]);
+        if(old !== val){ localStorage.setItem(key, val); changed = true; }
+      }catch(e){}
+    }
+  });
+  _bridgeStoreReady = true;
+  if(changed){
+    App.toast('已从桥接恢复本机数据', 'cool');
+    renderAll();
+  }
+}
 
 /* ---------------- defaults ---------------- */
 const DEFAULT_NAMES = [
@@ -2074,7 +2116,10 @@ async function startCloud(){
   renderClassBar();
   await Cloud.init();
   // 纯本地模式：不联网、不登录、没有设备闸门。
-  // 数据都在这台电脑的 localStorage 里，打开就能用。
+  // 数据优先从桥接的本地文件恢复，没有桥接就用浏览器 localStorage。
+  await restoreBridgeData();
+  _bridgeStoreReady = true;
+  scheduleBridgeSave();   // 把当前这份数据同步给桥接
 }
 
 /* ============================================================

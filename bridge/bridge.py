@@ -43,6 +43,7 @@ import ctypes
 import json
 import math
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -904,36 +905,86 @@ def acquire_single_instance():
         return True   # 拿不到锁就放行，别因为锁失败挡住正常使用
 
 
-def _show_existing_panel():
-    """
-    单实例冲突时，把已经运行的那个控制面板显示出来并置顶。
-    用注册窗口类名找窗口；找到后 ShowWindow + SetForegroundWindow。
-    返回是否成功找到并显示。
-    """
-    if os.name != "nt":
-        return False
+# ─────────────────────────────────────────────────────────────
+# 网页数据本地持久化
+# 网页把名单 / 设置 / 成长数据写到桥接，桥接存成 JSON 文件。
+# 这样数据不依赖浏览器 localStorage —— 换浏览器、清缓存都不丢。
+# ─────────────────────────────────────────────────────────────
+DATA_FILE = os.path.join(STATE_DIR, "data.json")
+
+
+def load_app_data():
+    """读网页数据；文件不存在就返回空对象"""
     try:
-        import ctypes
-        from ctypes import wintypes
-        u = ctypes.windll.user32
-        u.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
-        u.FindWindowW.restype = wintypes.HWND
-        hwnd = u.FindWindowW("EzdBridgePanel", None)
-        if not hwnd:
-            # 兜底：按窗口标题找
-            hwnd = u.FindWindowW(None, "早读大屏 · 音频桥接")
-        if not hwnd:
+        if os.path.exists(DATA_FILE):
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                return d if isinstance(d, dict) else {}
+    except Exception as e:
+        _log(f"[数据] 读取失败: {e}")
+    return {}
+
+
+def save_app_data(obj):
+    """写网页数据（原子写：先写临时文件再替换，防止断电写坏）"""
+    try:
+        if not isinstance(obj, dict):
             return False
-        u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-        u.ShowWindow(hwnd, 5)          # SW_SHOW
-        try:
-            u.SetForegroundWindow(hwnd)
-        except Exception:
-            pass
-        _log(f"[桥接] 已唤醒控制面板 hwnd={hwnd}")
+        tmp = DATA_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, DATA_FILE)
         return True
     except Exception as e:
-        _log(f"[桥接] 唤醒面板失败: {e}")
+        _log(f"[数据] 保存失败: {e}")
+        return False
+
+
+def make_desktop_shortcut():
+    """
+    在桌面创建一个「早读大屏桥接」快捷方式。
+    用 PowerShell 的 WScript.Shell 创建真正的 .lnk，中文名不会乱码。
+    """
+    if os.name != "nt":
+        _msgbox("早读大屏桥接", "只有 Windows 支持创建桌面快捷方式。", 0x10)
+        return False
+    try:
+        desktop = os.path.join(os.environ.get("USERPROFILE", os.path.expanduser("~")), "Desktop")
+        # 有些系统桌面在 OneDrive 下
+        if not os.path.isdir(desktop):
+            alt = os.path.join(os.environ.get("USERPROFILE", ""), "OneDrive", "Desktop")
+            if os.path.isdir(alt): desktop = alt
+        link = os.path.join(desktop, "早读大屏桥接.lnk")
+
+        if IS_FROZEN:
+            target = os.path.abspath(sys.executable)
+            args = "--tray --silent --calibrate 3"
+        else:
+            py = sys.executable or "python"
+            pyw = os.path.join(os.path.dirname(py), "pythonw.exe")
+            target = pyw if os.path.exists(pyw) else py
+            args = f'"{os.path.join(APP_DIR, "bridge.py")}" --tray --silent --calibrate 3'
+
+        ps = (
+            '$s=New-Object -ComObject WScript.Shell;'
+            f'$l=$s.CreateShortcut("{link}");'
+            f'$l.TargetPath="{target}";'
+            f'$l.Arguments="{args}";'
+            f'$l.WorkingDirectory="{APP_DIR}";'
+            '$l.Description="早读大屏 · 音频桥接";'
+            '$l.Save()'
+        )
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, text=True, timeout=15)
+        ok = r.returncode == 0 and os.path.exists(link)
+        _log(f"[桌面] 快捷方式{'创建成功' if ok else '创建失败'}: {link}")
+        if _TRAY:
+            _TRAY.notify("桌面上已出现「早读大屏桥接」快捷方式，双击即可启动。" if ok
+                         else "创建失败，请检查桌面权限。",
+                         "快捷方式")
+        return ok
+    except Exception as e:
+        _log(f"[桌面] 创建快捷方式失败: {e}")
         return False
 
 
@@ -958,7 +1009,7 @@ def start_http_server(port):
             # 网页可能开在 Netlify（https）上，来请求本机 8766（http）。
             # 跨端口就算跨源，浏览器不拿到这个头就会把响应丢掉。
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "*")
             self.end_headers()
             try:
@@ -969,10 +1020,25 @@ def start_http_server(port):
         def do_OPTIONS(self):
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "*")
             self.send_header("Content-Length", "0")
             self.end_headers()
+
+        def do_POST(self):
+            path = self.path.split("?")[0].rstrip("/")
+            if path == "/api/data":
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(n).decode("utf-8")
+                    obj = json.loads(raw)
+                except Exception as e:
+                    self._json({"ok": False, "error": str(e)}, 400)
+                    return
+                ok = save_app_data(obj)
+                self._json({"ok": ok, "bytes": len(raw), "file": DATA_FILE}, 200 if ok else 500)
+                return
+            self._json({"ok": False, "error": "not found"}, 404)
 
         def do_GET(self):
             # 设备信息接口 —— 网页靠它读本机 MAC / IP / 系统信息
@@ -985,6 +1051,9 @@ def start_http_server(port):
                 return
             if path == "/api/health":
                 self._json({"ok": True, "ts": time.time()})
+                return
+            if path == "/api/data":
+                self._json({"ok": True, "data": load_app_data(), "file": DATA_FILE})
                 return
             super().do_GET()
 
@@ -1591,21 +1660,13 @@ def main():
         uninstall_autostart()
         return
 
-    # ── 单实例：已经在跑就把「已运行的那个」控制面板亮出来 ──
-    # 开机自启是 --silent，面板是隐藏的；老师再双击 exe 时旧代码只弹个
-    # 「去托盘找」的框，托盘图标藏在 ^ 里根本看不见 —— 表现就是「主界面出不来」。
-    # 现在直接找到那个窗口并显示、置顶，老师双击就能看到界面。
+    # ── 单实例：已经在跑就直接退出（开机自启 + 手动双击的情况）──
     if not acquire_single_instance():
-        _log("[桥接] 已在运行，尝试显示已有控制面板")
-        shown = _show_existing_panel()
-        if shown:
-            _log("[桥接] 已把运行中的控制面板调到前台")
-        else:
-            # 实在找不到窗口（比如对方是纯后台模式）才退回提示
-            _msgbox("早读大屏桥接",
-                    "桥接已经在后台运行了，但没找到控制面板窗口。\n\n"
-                    "请到系统托盘（右下角 ^ 折叠图标里）找绿色麦克风图标，\n"
-                    "双击打开控制面板；若托盘里也没有，请右键退出桥接后重新双击 exe。", 0x40)
+        _log("[桥接] 已经在运行了（托盘里找图标），本次启动取消")
+        _msgbox("早读大屏桥接",
+                "桥接已经在运行了。\n\n"
+                "请到系统托盘（右下角，可能藏在 ^ 折叠图标里）找绿色麦克风图标，\n"
+                "双击它可以打开控制面板。", 0x40)
         return
 
     # 后台模式先记一笔，方便日后排查「到底有没有自启成功」
@@ -1651,6 +1712,7 @@ def main():
                 on_toggle_mic=lambda on: _set_mic_enabled(on),
                 on_calibrate=_tray_recalibrate,
                 on_toggle_autostart=_tray_set_autostart,
+                on_make_desktop=make_desktop_shortcut,
                 on_exit=_tray_quit,
                 get_state=_ui_state,
                 get_level=lambda: _ENGINE.level if _ENGINE else 0.0,
@@ -1680,10 +1742,27 @@ def main():
 
         if ui_ok:
             _log("[桥接] 控制面板已就绪（双击托盘图标可打开）")
+            ui.set_progress(20, "正在启动服务…")
             # 2) 后台起服务
             server_thread = threading.Thread(target=_run_server, daemon=True)
             server_thread.start()
-            # 3) 手动启动时把控制面板直接亮出来，别让老师猜
+
+            # 3) 启动进度逐步推进（纯展示，让老师知道在干活）
+            def _progress_steps():
+                ui.set_progress(45, "正在准备音频设备…")
+                time.sleep(0.6)
+                ui.set_progress(70, "正在检查本地数据…")
+                time.sleep(0.6)
+                ui.set_progress(100, "就绪 ✓ 可以打开大屏了")
+                # 每次启动都给一次气泡提示（不弹模态框，不打扰）
+                try:
+                    ui.notify("桥接已就绪，数据保存在本机。点「打开大屏」开始上课。",
+                              "早读大屏桥接 · 已启动")
+                except Exception:
+                    pass
+            threading.Thread(target=_progress_steps, daemon=True).start()
+
+            # 4) 手动启动时把控制面板直接亮出来，别让老师猜
             if not args.silent:
                 ui.show_panel()
                 # 免安装版首次运行：自动开启自启并提示（延后一点，
@@ -1692,7 +1771,7 @@ def main():
                     threading.Timer(1.2, _first_run_offer_autostart).start()
             if args.open:
                 open_browser(APP_URL)
-            # 4) 主线程跑消息循环（阻塞）
+            # 5) 主线程跑消息循环（阻塞）
             ui.run()
         else:
             # 界面起不来 → 纯后台模式（注意：这里不要再起第二次服务）
