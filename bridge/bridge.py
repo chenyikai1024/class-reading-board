@@ -904,6 +904,39 @@ def acquire_single_instance():
         return True   # 拿不到锁就放行，别因为锁失败挡住正常使用
 
 
+def _show_existing_panel():
+    """
+    单实例冲突时，把已经运行的那个控制面板显示出来并置顶。
+    用注册窗口类名找窗口；找到后 ShowWindow + SetForegroundWindow。
+    返回是否成功找到并显示。
+    """
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        u.FindWindowW.restype = wintypes.HWND
+        hwnd = u.FindWindowW("EzdBridgePanel", None)
+        if not hwnd:
+            # 兜底：按窗口标题找
+            hwnd = u.FindWindowW(None, "早读大屏 · 音频桥接")
+        if not hwnd:
+            return False
+        u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        u.ShowWindow(hwnd, 5)          # SW_SHOW
+        try:
+            u.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+        _log(f"[桥接] 已唤醒控制面板 hwnd={hwnd}")
+        return True
+    except Exception as e:
+        _log(f"[桥接] 唤醒面板失败: {e}")
+        return False
+
+
 def start_http_server(port):
     """把网页目录托管起来，浏览器就能访问了"""
     import http.server
@@ -1558,13 +1591,21 @@ def main():
         uninstall_autostart()
         return
 
-    # ── 单实例：已经在跑就直接退出（开机自启 + 手动双击的情况）──
+    # ── 单实例：已经在跑就把「已运行的那个」控制面板亮出来 ──
+    # 开机自启是 --silent，面板是隐藏的；老师再双击 exe 时旧代码只弹个
+    # 「去托盘找」的框，托盘图标藏在 ^ 里根本看不见 —— 表现就是「主界面出不来」。
+    # 现在直接找到那个窗口并显示、置顶，老师双击就能看到界面。
     if not acquire_single_instance():
-        _log("[桥接] 已经在运行了（托盘里找图标），本次启动取消")
-        _msgbox("早读大屏桥接",
-                "桥接已经在运行了。\n\n"
-                "请到系统托盘（右下角，可能藏在 ^ 折叠图标里）找绿色麦克风图标，\n"
-                "双击它可以打开控制面板。", 0x40)
+        _log("[桥接] 已在运行，尝试显示已有控制面板")
+        shown = _show_existing_panel()
+        if shown:
+            _log("[桥接] 已把运行中的控制面板调到前台")
+        else:
+            # 实在找不到窗口（比如对方是纯后台模式）才退回提示
+            _msgbox("早读大屏桥接",
+                    "桥接已经在后台运行了，但没找到控制面板窗口。\n\n"
+                    "请到系统托盘（右下角 ^ 折叠图标里）找绿色麦克风图标，\n"
+                    "双击打开控制面板；若托盘里也没有，请右键退出桥接后重新双击 exe。", 0x40)
         return
 
     # 后台模式先记一笔，方便日后排查「到底有没有自启成功」

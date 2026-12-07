@@ -600,15 +600,60 @@ function makeSession(name, state, lsKey, label){
   };
 }
 
+/* ---- 开始时的自动开麦 + 老师引导 ---- */
+let _guideShown = { tree:false, sky:false };
+const GUIDE_STEPS = {
+  tree: [
+    '麦克风已自动开启 —— 看页面右侧的绿色分贝条。',
+    '让全班放开声音朗读，音量条进入绿色区间（≥ 目标值）小树就开始长。',
+    '声音太吵（超过 90）会提示「太吵啦」，提醒学生压低一点。',
+    '想结束时，点右侧红色的「结束早读」即可。'
+  ],
+  sky: [
+    '麦克风已自动开启 —— 看页面右侧的绿色分贝条。',
+    '保持教室安静，音量条低于安静线时星空会慢慢亮起来。',
+    '太吵会损耗安静时间，右侧「喧闹损失」会记下来。',
+    '想结束时，点右侧红色的「结束自习」即可。'
+  ]
+};
+
+function showStartGuide(kind, micOn){
+  if(_guideShown[kind]) return;
+  const mask = $('#guideMask'); if(!mask) return;
+  $('#guideIcon').textContent = kind==='tree' ? '🌳' : '✨';
+  $('#guideTitle').textContent = kind==='tree' ? '早读准备开始' : '自习准备开始';
+  $('#guideLead').textContent = micOn
+    ? (kind==='tree'
+        ? '麦克风已经自动开启，右侧就是实时分贝。按下面的步骤带全班开始。'
+        : '麦克风已经自动开启，右侧就是实时分贝。按下面的步骤让教室安静下来。')
+    : '麦克风还没开成功 —— 请先点右侧红色的「开启麦克风」并允许浏览器权限，再按下面步骤操作。';
+  const steps = GUIDE_STEPS[kind].map((s,i)=> i===0 && !micOn
+    ? '先点右侧「开启麦克风」，允许浏览器使用麦克风。' : s);
+  const ol = $('#guideSteps');
+  ol.innerHTML = steps.map(s=>'<li>'+s+'</li>').join('');
+  mask.classList.add('on');
+  _guideShown[kind] = true;
+}
+
+async function ensureMicFor(kind){
+  let micOn = !!mic.on;
+  if(!micOn){
+    micOn = await startMic();
+    if(!micOn) App.toast('麦克风开启失败，请在引导里点「开启麦克风」重试', 'hot');
+  }
+  setTimeout(()=>showStartGuide(kind, micOn), 450);
+  return micOn;
+}
+
 /* ---- 自习星空会话 ---- */
 const skySession = makeSession('sky', skyState, LS.sky, '自习');
-function skyStartSession(){ skySession.start(); updateSkyUI(); }
+function skyStartSession(){ ensureMicFor('sky'); skySession.start(); updateSkyUI(); }
 function skyStopSession(){ skySession.stop(); updateSkyUI(); }
 skySession.settleOnBoot((sec)=>{ skyState.quiet += sec; });
 
 /* ---- 早读种树会话 ---- */
 const treeSession = makeSession('tree', treeState, LS.tree, '早读');
-function treeStartSession(){ treeSession.start(); updateTreeStats(); }
+function treeStartSession(){ ensureMicFor('tree'); treeSession.start(); updateTreeStats(); }
 function treeStopSession(){ treeSession.stop(); updateTreeStats(); }
 treeSession.settleOnBoot((sec)=>{ treeState.pts += sec; });
 
@@ -2053,31 +2098,15 @@ async function startCloud(){
   const passed = await checkDeviceGate();
   if(!passed) return;
 
-  // 每次进入都先显示登录页 —— 哪怕 Supabase 记住了上次的登录态，
-  // 也不能直接跳过进主界面。登录页放在那里就是用的。
-  showAuthMask(true);
+  // 不再弹登录页 —— 进来先放一段进入动画，然后直接进主界面。
+  // 之前登录过的话 Cloud.init() 会自动恢复会话，云端数据照常用；
+  // 没登录过就是本地模式，数据只存在这台电脑，不再打扰老师。
   renderClassBar();
-  // 会话自动恢复时先把邮箱带出来，省得重新输一遍
-  try{
-    const remembered = (Cloud.user && Cloud.user.email) || '';
-    ['#signEmail', '#authEmail'].forEach(sel=>{
-      const em = $(sel);
-      if(em && !em.value && remembered) em.value = remembered;
-    });
-  }catch(e){}
-  if(!Cloud.user) return;
-  await App.onSessionSignedIn();
-  App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
-
-  // 已登录但这台机器还没登记过 → 补一次登记
-  // 只要本机标记过「已登记」就不再打扰；指纹可能因浏览器环境变化而不同，
-  // 所以本地标记用固定值，不再拿指纹比对。
-  try{
-    const marked = localStorage.getItem('ezd.registered');
-    if(marked !== '1'){
-      await openRegister(false);
-    }
-  }catch(e){}
+  if(Cloud.user){
+    await App.onSessionSignedIn();
+    App.toast('已连接云端 · ' + (classes.length) + ' 个班级', 'cool');
+  }
+  // 设备登记也不再自动弹窗 —— 设置页里有「重新登记这台机器」，需要时再点。
 }
 
 /* ============================================================
@@ -2110,7 +2139,28 @@ async function initDevice(){
   });
 }
 
+/* ============================================================
+   进入动画：替代原来的全屏登录页
+   进来先放一段简短动画，然后自动淡出进主界面。
+   ============================================================ */
+function playIntro(){
+  const intro = $('#intro');
+  if(!intro) return;
+  try{
+    // 动画结束后把登录遮罩彻底清掉，防止残留挡住主界面
+    const auth = $('#maskAuth');
+    if(auth) auth.classList.remove('on');
+    setTimeout(()=>{
+      intro.classList.add('out');
+      setTimeout(()=>{ if(intro.parentNode) intro.parentNode.removeChild(intro); }, 700);
+    }, 2000);
+  }catch(e){
+    if(intro && intro.parentNode) intro.parentNode.removeChild(intro);
+  }
+}
+
 boot();
+playIntro();
 startCloud();
 initDevice();
 /* ============================================================
@@ -2412,6 +2462,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
     App.toast('已切换为本地模式 · 数据只存在这台电脑','warm');
     renderClassBar();
   };
+  const gk = $('#guideOk');
+  if(gk) gk.onclick = ()=>$('#guideMask').classList.remove('on');
   const cm = $('#clsMgrClose');
   if(cm) cm.onclick = ()=>$('#maskClsMgr').classList.remove('on');
   const am = $('#maskAuth');
@@ -2537,16 +2589,8 @@ function initHelp(){
     mask.classList.add('on');
   };
 
-  // 首次访问自动弹 —— 但不能盖住登录页（登录页每次进入都要显示）
-  let seen = false;
-  try{ seen = localStorage.getItem(HELP_KEY) === '1'; }catch(e){}
-  if(!seen){
-    setTimeout(()=>{
-      const auth = $('#maskAuth');
-      if(auth && auth.classList.contains('on')) return;  // 登录页优先，教程先不弹
-      hideAuthMaskForHelp();
-      mask.classList.add('on');
-    }, 500);
-  }
+  // 教程不再自动弹出 —— 进来就是进入动画 + 主界面。
+  // 需要时点页头「📖 教程」按钮随时打开。
+  try{ localStorage.setItem(HELP_KEY, '1'); }catch(e){}
 }
 

@@ -9,6 +9,18 @@
 </head>
 <body>
 
+<!-- ============ 进入动画（替代登录页） ============ -->
+<div class="intro" id="intro">
+  <div class="intro-glow"></div>
+  <div class="intro-inner">
+    <div class="intro-mark">🌿</div>
+    <h1 class="intro-title">早读自习激励大屏</h1>
+    <p class="intro-sub">让每一份努力，都看得见成长</p>
+    <div class="intro-bar"><i></i></div>
+    <div class="intro-tip">正在准备教室环境…</div>
+  </div>
+</div>
+
 <div class="wrap">
   <!-- ============ HEADER ============ -->
   <header class="hdr">
@@ -22,8 +34,6 @@
     <nav class="tabs" id="tabs">
       <button class="tab on" data-v="tree"><span class="em">🌳</span>早读种树</button>
       <button class="tab" data-v="sky"><span class="em">✨</span>自习星空</button>
-      <button class="tab" data-v="task"><span class="em">📋</span>任务点名</button>
-      <button class="tab" data-v="forest"><span class="em">🌲</span>班级小树林</button>
     </nav>
     <div class="hdr-right">
       <span class="src-badge off" id="micSource">麦克风未开</span>
@@ -195,8 +205,8 @@
     </div>
   </section>
 
-  <!-- ============ TASK ============ -->
-  <section class="view" id="v-task">
+  <!-- ============ TASK（已下线，DOM 保留避免 JS 空引用） ============ -->
+  <section class="view" id="v-task" hidden style="display:none">
     <div class="card">
       <div class="card-h">
         <div class="ttl"><span>📅</span>选择日期</div>
@@ -240,8 +250,8 @@
     </div>
   </section>
 
-  <!-- ============ FOREST ============ -->
-  <section class="view" id="v-forest">
+  <!-- ============ FOREST（已下线，DOM 保留避免 JS 空引用） ============ -->
+  <section class="view" id="v-forest" hidden style="display:none">
     <div class="ftbar">
       <button class="btn green" id="fMode">📖 自习模式</button>
       <button class="btn red" id="fStop"><span>■</span>停止监听</button>
@@ -472,9 +482,9 @@
 
     <ol class="helpsteps">
       <li><b>选班级</b> —— 顶部班级条点一下就能切换</li>
-      <li><b>开麦克风</b> —— 页头点「麦克风」，说话声音会驱动画面</li>
-      <li><b>早读</b> —— 点「开始」，全班安静就种树，声音超阈值树会「被吓到」</li>
-      <li><b>自习</b> —— 切到「自习星空」，按开始/结束计时</li>
+      <li><b>早读</b> —— 点「▶ 开始早读」会自动开启麦克风，右侧显示实时分贝；全班朗读，声音达标小树就长</li>
+      <li><b>自习</b> —— 切到「自习星空」，点「▶ 开始自习」同样自动开麦，保持安静星空就亮</li>
+      <li><b>分贝</b> —— 音量条在页面右侧，绿色区间是达标线，太吵或太安静都会提示</li>
       <li><b>大屏</b> —— 点右上角「🖥️ 大屏模式」全屏展示</li>
     </ol>
 
@@ -486,6 +496,19 @@
     <div class="helprow">
       <label class="helpdont"><input type="checkbox" id="helpDontShow">下次打开不再自动提示</label>
       <button class="btn green" id="helpClose">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 开始引导（自动开麦后弹出） ============ -->
+<div class="mask" id="guideMask">
+  <div class="modal guide-card">
+    <div class="guide-ic" id="guideIcon">🎙️</div>
+    <h3 id="guideTitle">麦克风已自动开启</h3>
+    <p class="guide-lead" id="guideLead">接下来看右侧的实时分贝条，按下面的步骤带全班开始。</p>
+    <ol class="guide-steps" id="guideSteps"></ol>
+    <div class="guide-foot">
+      <button class="btn green big" id="guideOk">知道了，开始吧</button>
     </div>
   </div>
 </div>
