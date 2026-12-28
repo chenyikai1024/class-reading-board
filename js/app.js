@@ -149,9 +149,11 @@ function renderClassBar(){
   const bar = $('#classBar');
   if(!bar) return;
   if(!Cloud.online){
-    bar.innerHTML = '<span class="cbar-off">💾 本地模式 · 数据只保存在这台电脑</span>';
+    // 本地模式：不显示那条「本地模式 · 数据只保存在这台电脑」提示条
+    bar.style.display = 'none';
     return;
   }
+  bar.style.display = '';
   const opts = classes.map(c =>
     `<button class="citem${c.id===currentClassId?' on':''}" data-id="${c.id}">${esc(c.name || '未命名班级')}</button>`
   ).join('');
