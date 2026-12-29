@@ -30,6 +30,33 @@
   </div>
 </div>
 
+<!-- ============ 英语早读视频（播放时暂停小树计分） ============ -->
+<div class="ev-mask" id="englishVideoMask" aria-hidden="true">
+  <div class="ev-top">
+    <div><b>英语早读领读</b><span id="evName">选择或打开 MP4 视频</span></div>
+    <button class="ev-icon" id="evClose" title="退出视频">✕</button>
+  </div>
+  <video id="englishVideo" playsinline preload="metadata"></video>
+  <div class="ev-empty" id="evEmpty">
+    <div class="ev-empty-icon">🎬</div>
+    <h2>准备英语早读视频</h2>
+    <p id="evHint">把 MP4 放进桥接的 videos 文件夹，或直接选择本机视频。</p>
+    <select id="evSelect" class="ev-select" hidden></select>
+    <div class="ev-empty-actions">
+      <button class="ev-btn primary" id="evChoose">选择本机 MP4</button>
+      <button class="ev-btn" id="evRefresh">刷新视频列表</button>
+    </div>
+  </div>
+  <div class="ev-score">领读视频播放期间，小树暂停计分</div>
+  <div class="ev-controls">
+    <button class="ev-btn primary" id="evPlay">▶ 播放</button>
+    <span class="ev-time" id="evTime">00:00 / 00:00</span>
+    <input type="range" id="evProgress" min="0" max="1000" value="0">
+    <button class="ev-btn" id="evMute">🔊 声音</button>
+    <button class="ev-btn" id="evFullscreen">⛶ 全屏</button>
+  </div>
+</div>
+
 <div class="wrap">
   <!-- ============ HEADER ============ -->
   <header class="hdr">
@@ -97,6 +124,8 @@
       <div class="rd" id="readT">音量 0 · -- dB · 目标 41</div>
       <span class="pill on" id="pillT">正在采集</span>
       <button class="btn green sm" id="treeToggle">▶ 开始早读</button>
+      <button class="btn blue sm" id="btnEnglishVideo">🎬 英语视频</button>
+      <input type="file" id="englishVideoFile" accept="video/mp4,video/*" hidden>
     </div>
 
     <div class="card">
@@ -331,6 +360,7 @@
 <script src="js/bridge.js"></script>
 <script src="js/device.js"></script>
 <script src="js/app.js"></script>
+<script src="js/video.js"></script>
 
 
 
