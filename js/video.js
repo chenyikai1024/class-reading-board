@@ -21,11 +21,74 @@
     if(pill && state.open) pill.textContent = state.playing ? '视频领读 · 暂停计分' : '视频已暂停';
   }
 
+  /* ---------- 网页内可拖动 / 可调大小的小窗 ---------- */
+  const POS_KEY = 'evWinRect';
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  function saveRect(){
+    try{
+      const r = mask.getBoundingClientRect();
+      localStorage.setItem(POS_KEY, JSON.stringify({ x:Math.round(r.left), y:Math.round(r.top), w:Math.round(r.width), h:Math.round(r.height) }));
+    }catch(e){}
+  }
+  function placeWindow(){
+    let s = null;
+    try{ s = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); }catch(e){}
+    const w = clamp((s && s.w) || 760, 320, innerWidth - 24);
+    const h = clamp((s && s.h) || 470, 220, innerHeight - 80);
+    const x = s ? clamp(s.x, 0, Math.max(0, innerWidth - 120)) : Math.max(16, Math.round((innerWidth - 250 - w) / 2));
+    const y = s ? clamp(s.y, 0, Math.max(0, innerHeight - 52)) : Math.max(70, Math.round((innerHeight - h) / 2));
+    mask.style.width = w + 'px';
+    mask.style.height = h + 'px';
+    mask.style.left = x + 'px';
+    mask.style.top = y + 'px';
+  }
+  function bindDrag(handle, mode){
+    if(!handle) return;
+    let d = null;
+    handle.addEventListener('pointerdown', e => {
+      if(e.target.closest && e.target.closest('button')) return;
+      const r = mask.getBoundingClientRect();
+      d = { mode, x:e.clientX, y:e.clientY, left:r.left, top:r.top, w:r.width, h:r.height, id:e.pointerId };
+      handle.setPointerCapture(e.pointerId);
+      mask.classList.add(mode === 'move' ? 'dragging' : 'resizing');
+    });
+    handle.addEventListener('pointermove', e => {
+      if(!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if(d.mode === 'move'){
+        mask.style.left = clamp(d.left + dx, 0, Math.max(0, innerWidth - 120)) + 'px';
+        mask.style.top = clamp(d.top + dy, 0, Math.max(0, innerHeight - 52)) + 'px';
+      }else{
+        mask.style.width = clamp(d.w + dx, 320, innerWidth - d.left - 8) + 'px';
+        mask.style.height = clamp(d.h + dy, 220, innerHeight - d.top - 8) + 'px';
+      }
+    });
+    const end = () => {
+      if(!d) return;
+      d = null;
+      mask.classList.remove('dragging', 'resizing');
+      saveRect();
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+  bindDrag($('#evDrag'), 'move');
+  bindDrag($('#evResize'), 'resize');
+  addEventListener('resize', () => {
+    if(!state.open) return;
+    const r = mask.getBoundingClientRect();
+    mask.style.left = clamp(r.left, 0, Math.max(0, innerWidth - 120)) + 'px';
+    mask.style.top = clamp(r.top, 0, Math.max(0, innerHeight - 52)) + 'px';
+    mask.style.width = Math.min(r.width, innerWidth - 16) + 'px';
+    mask.style.height = Math.min(r.height, innerHeight - 60) + 'px';
+  });
+
   function open(auto){
     state.open = true;
+    mask.classList.remove('mini');
+    placeWindow();
     mask.classList.add('on');
     mask.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('ev-open');
     if(!video.src) $('#evEmpty').style.display = 'flex';
     refreshVideos(auto);
   }
@@ -34,9 +97,8 @@
     video.pause();
     state.open = false;
     state.playing = false;
-    mask.classList.remove('on', 'playing');
+    mask.classList.remove('on', 'playing', 'mini');
     mask.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('ev-open');
     if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
     toast('已返回早读种树，成长计分已恢复', 'cool');
   }
@@ -86,6 +148,12 @@
 
   $('#btnEnglishVideo').onclick = () => open(false);
   $('#evClose').onclick = close;
+  $('#evMini').onclick = () => {
+    const mini = mask.classList.toggle('mini');
+    $('#evMini').textContent = mini ? '▢' : '—';
+    $('#evMini').title = mini ? '展开窗口' : '最小化';
+    if(!mini) placeWindow();
+  };
   $('#evChoose').onclick = () => $('#englishVideoFile').click();
   $('#evRefresh').onclick = () => refreshVideos(false);
   $('#englishVideoFile').onchange = e => {
