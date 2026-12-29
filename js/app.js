@@ -1850,18 +1850,18 @@ function loop(ts){
     // 判定用「本秒内最响的有效读数」—— 短暂达标也算数，
     // 但纯嘶吼（>90）不计入（防止靠吼叫刷分）。
     const hitVol = mic.on ? secValid : vol;
-    if(treeState.running && hitVol>=tgt && hitVol<=90){
+    if(treeState.running && !(window.EnglishVideo && EnglishVideo.playing) && hitVol>=tgt && hitVol<=90){
       treeState.pts++; treeState.hold++;
       if(treeState.hold%5===0) treeParticlesSpawn(4,'#ffd75e');
       if(treeState.hold%3===0) playSfx('grow');
       if(treeState.hold===60){ rainbow = 220; playSfx('reward'); showBubble($('#treeBubble'),'连续达标 1 分钟！彩虹出现啦 🌈','cool',2600); }
       if(treeState.pts===150){ playSfx('reward'); showBubble($('#treeBubble'),'太棒啦！小树开花结果了 🎉','cool',3600); }
-    } else {
+    } else if(!(window.EnglishVideo && EnglishVideo.playing)) {
       if(treeState.hold>0) treeState.hold = Math.max(0, treeState.hold-2);
     }
-    if(vol>90 && ts-treeLastBubble>3000){
+    if(!(window.EnglishVideo && EnglishVideo.playing) && vol>90 && ts-treeLastBubble>3000){
       treeLastBubble = ts; showBubble($('#treeBubble'),'声音太吵哦，小树被吓到了！','hot',2400); playSfx('warn');
-    } else if(vol<tgt-6 && vol>0 && ts-treeLastBubble>4200){
+    } else if(!(window.EnglishVideo && EnglishVideo.playing) && vol<tgt-6 && vol>0 && ts-treeLastBubble>4200){
       treeLastBubble = ts; showBubble($('#treeBubble'),'偷懒哦，大声读起来！','warm',2400);
     }
     store.set(LS.tree, treeState);
