@@ -105,6 +105,14 @@ STATE_DIR = _writable_dir(APP_DIR)
 LOG_FILE = None
 DEFAULT_LOG = os.path.join(STATE_DIR, "bridge.log")
 
+# 英语早读 MP4 放在 exe 旁边的 videos/ 最方便；
+# 若程序目录只读，则落到用户目录 EzdBridge/videos/。
+VIDEO_DIRS = [os.path.join(APP_DIR, "videos"), os.path.join(STATE_DIR, "videos")]
+try:
+    os.makedirs(VIDEO_DIRS[-1], exist_ok=True)
+except Exception:
+    pass
+
 
 def _web_root():
     """
@@ -999,6 +1007,79 @@ def start_http_server(port):
             super().__init__(*a, directory=root, **kw)
         def log_message(self, *a): pass     # 不刷屏
 
+        def _cors_headers(self):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Range")
+            self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
+
+        def _list_videos(self):
+            out, seen = [], set()
+            for folder in VIDEO_DIRS:
+                try:
+                    if not os.path.isdir(folder):
+                        continue
+                    for name in sorted(os.listdir(folder), key=str.lower):
+                        ext = os.path.splitext(name)[1].lower()
+                        if ext not in (".mp4", ".m4v") or name in seen:
+                            continue
+                        full = os.path.join(folder, name)
+                        if os.path.isfile(full):
+                            seen.add(name)
+                            out.append({"name": name, "url": "/media/" + name, "size": os.path.getsize(full)})
+                except Exception:
+                    continue
+            return out
+
+        def _video_file(self, raw_name):
+            name = os.path.basename(raw_name)  # 防 ../ 穿越
+            if os.path.splitext(name)[1].lower() not in (".mp4", ".m4v"):
+                return None
+            for folder in VIDEO_DIRS:
+                path = os.path.join(folder, name)
+                if os.path.isfile(path):
+                    return path
+            return None
+
+        def _serve_video(self, path):
+            try:
+                size = os.path.getsize(path)
+                start, end = 0, size - 1
+                code = 200
+                range_header = self.headers.get("Range", "")
+                if range_header.startswith("bytes="):
+                    part = range_header[6:].split(",", 1)[0]
+                    a, _, b = part.partition("-")
+                    if a.strip().isdigit():
+                        start = min(int(a), size - 1)
+                    if b.strip().isdigit():
+                        end = min(int(b), size - 1)
+                    code = 206
+                if end < start:
+                    start, end = 0, size - 1
+                length = end - start + 1
+                self.send_response(code)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Cache-Control", "no-store")
+                self._cors_headers()
+                if code == 206:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(length))
+                self.end_headers()
+                with open(path, "rb") as f:
+                    f.seek(start)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = f.read(min(1024 * 512, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as e:
+                _log(f"[视频] 播放失败: {e}")
+
         def _json(self, obj, code=200):
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
@@ -1054,6 +1135,17 @@ def start_http_server(port):
                 return
             if path == "/api/data":
                 self._json({"ok": True, "data": load_app_data(), "file": DATA_FILE})
+                return
+            if path == "/api/videos":
+                self._json({"ok": True, "videos": self._list_videos()})
+                return
+            if path.startswith("/media/"):
+                from urllib.parse import unquote
+                video_path = self._video_file(unquote(path[len("/media/"):]))
+                if video_path:
+                    self._serve_video(video_path)
+                else:
+                    self._json({"ok": False, "error": "video not found"}, 404)
                 return
             super().do_GET()
 
