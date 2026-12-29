@@ -57,7 +57,7 @@
   async function refreshVideos(autoplay){
     const select = $('#evSelect');
     try{
-      if(!window.Bridge || !Bridge._apiBase) throw new Error('no bridge');
+      if(typeof Bridge === 'undefined' || !Bridge._apiBase) throw new Error('no bridge');
       const base = await Bridge._apiBase();
       if(!base) throw new Error('no bridge');
       const r = await fetch(base + '/api/videos', { cache:'no-store' });
