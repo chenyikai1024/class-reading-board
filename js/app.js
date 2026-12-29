@@ -1691,6 +1691,7 @@ function forestFloat(n){
    SETTINGS
    ===================================================================== */
 function renderRoster(){
+  if(!$('#rosterBox')) return;   // 设置页已去掉学生名单
   $('#rosterCount').textContent = '共 '+students.length+' 人，三个模块共享';
   const box = $('#rosterBox'); box.innerHTML='';
   students.forEach((s,i)=>{
@@ -1709,6 +1710,7 @@ function renderRoster(){
 function parseNames(text){
   return String(text).split(/[\n,，\t]+/).map(s=>s.trim()).filter(Boolean);
 }
+if($('#rosterBox')){
 $('#btnImport').onclick = ()=>{
   const list = parseNames($('#rosterArea').value);
   if(!list.length){ alert('没有解析到姓名，请检查粘贴内容。'); return; }
@@ -1737,6 +1739,7 @@ $('#btnAddOne').onclick = ()=>{
   renderRoster(); renderTasks(); layoutForest(); forestUI(); syncSettings();
 };
 $('#rosterOne').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#btnAddOne').click(); });
+}
 $('#swSound').onclick = ()=>{
   settings.sound = !settings.sound;
   store.set(LS.settings, settings);
