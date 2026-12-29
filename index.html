@@ -86,43 +86,6 @@
       <div class="slide"><label>自习安静线</label><input type="range" id="sQuiet" min="5" max="70" step="1"><span class="v" id="vQuiet">45</span></div>
       <div class="slide"><label>树林灵敏度</label><input type="range" id="sSens" min="10" max="100" step="1"><span class="v" id="vSens">55</span></div>
       <div class="slide"><label>班级名称</label><input class="inp" id="sClass" style="flex:1;max-width:280px" placeholder="留空则不显示班级名"></div>
-      <div class="hr"></div>
-
-      <div class="card-h" style="margin-bottom:8px">
-        <div class="ttl"><span>📋</span>学生名单</div>
-        <div class="sub" id="rosterCount">共 0 人，三个模块共享</div>
-      </div>
-      <div class="hint" style="margin-bottom:6px">批量粘贴名单</div>
-      <textarea class="inp" id="rosterArea" placeholder="每行一个姓名，或“学号 姓名”，例如：&#10;01 张三&#10;02 李四&#10;王五"></textarea>
-      <div class="hint">支持空格、逗号、制表符分隔：一行一人。</div>
-      <div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">
-        <button class="btn green" id="btnImport">⬆️ 导入（覆盖）</button>
-        <button class="btn line" id="btnAppend">＋ 添加</button>
-        <button class="btn red" id="btnClear">🗑 一键清空</button>
-      </div>
-      <div class="hr"></div>
-      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <input class="inp" id="rosterOne" style="flex:1;min-width:200px" placeholder="单个添加：姓名 或 学号 姓名">
-        <button class="btn blue" id="btnAddOne">＋ 添加</button>
-      </div>
-      <div class="roster" id="rosterBox"></div>
-      <div class="hr"></div>
-
-      <div class="card-h" style="margin-bottom:8px">
-        <div class="ttl"><span>💾</span>数据存储</div>
-        <div class="sub">纯本地模式</div>
-      </div>
-      <div class="hint">这个大屏不需要联网、不登录。所有名单和成长数据都只保存在这台电脑的浏览器里，打开就能用。</div>
-      <div class="hr"></div>
-
-      <div class="card-h" style="margin-bottom:8px">
-        <div class="ttl"><span>🖥️</span>本机信息</div>
-        <div class="sub">装了桥接可读取设备信息</div>
-      </div>
-      <div class="dev-box" id="setDeviceInfo"></div>
-      <div class="hint" style="margin-top:9px">
-        装了「早读桥接」的教室机可以读到 MAC 地址和系统信息，没装就只能用浏览器特征。
-      </div>
     </div>
   </section>
 
@@ -334,7 +297,7 @@
       <li><b>早读</b> —— 点「▶ 开始早读」会自动开启麦克风，右侧显示实时分贝；全班朗读，声音达标小树就长</li>
       <li><b>自习</b> —— 切到「自习星空」，点「▶ 开始自习」同样自动开麦，保持安静星空就亮</li>
       <li><b>分贝</b> —— 音量条在页面右侧，绿色区间是达标线，太吵或太安静都会提示</li>
-      <li><b>设置</b> —— 右上角「⚙️ 设置」里可以调目标音量、安静线、导入学生名单</li>
+      <li><b>设置</b> —— 右上角「⚙️ 设置」里可以调目标音量、安静线、班级名称</li>
     </ol>
 
     <div class="helpcontact">
