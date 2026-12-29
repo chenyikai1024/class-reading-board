@@ -30,10 +30,12 @@
   </div>
 </div>
 
-<!-- ============ 英语早读视频（播放时暂停小树计分） ============ -->
+<!-- ============ 英语早读视频（网页内可拖动小窗，播放时暂停计分） ============ -->
 <div class="ev-mask" id="englishVideoMask" aria-hidden="true">
-  <div class="ev-top">
+  <div class="ev-top" id="evDrag" title="按住标题栏拖动窗口">
+    <span class="ev-grip">⠿</span>
     <div><b>英语早读领读</b><span id="evName">选择或打开 MP4 视频</span></div>
+    <button class="ev-icon" id="evMini" title="最小化">—</button>
     <button class="ev-icon" id="evClose" title="退出视频">✕</button>
   </div>
   <video id="englishVideo" playsinline preload="metadata"></video>
@@ -55,6 +57,7 @@
     <button class="ev-btn" id="evMute">🔊 声音</button>
     <button class="ev-btn" id="evFullscreen">⛶ 全屏</button>
   </div>
+  <div class="ev-resize" id="evResize" title="拖动调整窗口大小"></div>
 </div>
 
 <div class="wrap">
