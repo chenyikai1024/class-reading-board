@@ -517,6 +517,24 @@ body{
 .br-txt b{font-size:.92em;font-weight:800;letter-spacing:.2px}
 .br-txt span{font-size:.76em;color:#9fb0c4}
 
+/* ---------- 英语早读视频 ---------- */
+.ev-mask{position:fixed;inset:0;z-index:1000;display:none;background:#080d14;color:#f8fafc;overflow:hidden}
+.ev-mask.on{display:flex;flex-direction:column}
+.ev-mask video{width:100%;flex:1;min-height:0;object-fit:contain;background:#000}
+.ev-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;background:rgba(15,23,42,.96);border-bottom:1px solid rgba(255,255,255,.1)}
+.ev-top>div{display:flex;align-items:center;gap:12px;min-width:0}.ev-top b{font-size:16px;white-space:nowrap}.ev-top span{font-size:12px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-icon{border:0;background:rgba(255,255,255,.08);color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;font-size:17px}
+.ev-empty{position:absolute;inset:58px 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#172554,#080d14 65%);padding:24px;text-align:center}
+.ev-empty-icon{font-size:54px;margin-bottom:10px}.ev-empty h2{margin:0 0 8px;font-size:24px}.ev-empty p{margin:0 0 20px;color:#94a3b8;font-size:13px}
+.ev-empty-actions{display:flex;gap:10px;justify-content:center;margin-top:14px}.ev-select{max-width:min(560px,85vw);padding:10px 14px;border-radius:10px;background:#172033;color:#fff;border:1px solid #334155}
+.ev-controls{display:flex;align-items:center;gap:10px;padding:10px 16px;background:rgba(15,23,42,.98);border-top:1px solid rgba(255,255,255,.1)}
+.ev-controls input{flex:1;min-width:80px;accent-color:#14b8a6}.ev-time{font-variant-numeric:tabular-nums;font-size:12px;color:#cbd5e1;white-space:nowrap}
+.ev-btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#f8fafc;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ev-btn:hover{background:rgba(255,255,255,.15)}.ev-btn.primary{background:#0d9488;border-color:#14b8a6}.ev-btn.primary:hover{background:#0f766e}
+.ev-score{position:absolute;right:18px;top:70px;padding:8px 12px;border-radius:999px;background:rgba(8,13,20,.72);border:1px solid rgba(255,255,255,.14);font-size:12px;color:#cbd5e1;pointer-events:none;opacity:0;transition:opacity .2s}
+.ev-mask.playing .ev-score{opacity:1}.ev-open{overflow:hidden}
+@media(max-width:700px){.ev-top span,.ev-time{display:none}.ev-controls{gap:6px;padding:8px}.ev-btn{padding:8px 10px;font-size:12px}.ev-score{display:none}}
+
 /* ---------- 晕动敏感 / 低性能 ---------- */
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
