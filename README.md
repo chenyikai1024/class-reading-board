@@ -8,6 +8,8 @@
 
 🔗 **在线体验**：<https://chenyikai1024.github.io/class-reading-board/>
 
+📝 **更新记录**：见 [CHANGELOG.md](CHANGELOG.md)（最近更新：2027-01-02 英语早读视频与计分修复）
+
 ---
 
 ## 📸 界面一览
