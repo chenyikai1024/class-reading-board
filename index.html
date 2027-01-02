@@ -30,7 +30,7 @@
   </div>
 </div>
 
-<!-- ============ 英语早读视频（网页内可拖动小窗，播放时暂停计分） ============ -->
+<!-- ============ 英语早读视频（网页内可拖动小窗；默认播放期间照常计分，可在设置里改为暂停计分） ============ -->
 <div class="ev-mask" id="englishVideoMask" aria-hidden="true">
   <div class="ev-top" id="evDrag" title="按住标题栏拖动窗口">
     <span class="ev-grip">⠿</span>
@@ -49,7 +49,7 @@
       <button class="ev-btn" id="evRefresh">刷新视频列表</button>
     </div>
   </div>
-  <div class="ev-score">领读视频播放期间，小树暂停计分</div>
+  <div class="ev-score">领读视频播放期间，小树照常计分</div>
   <div class="ev-controls">
     <button class="ev-btn primary" id="evPlay">▶ 播放</button>
     <span class="ev-time" id="evTime">00:00 / 00:00</span>
@@ -109,6 +109,15 @@
         </div>
       </div>
       <div class="hint">开关切换后需重新开启麦克风才生效。</div>
+      <div class="hr"></div>
+
+      <div class="setrow">
+        <div class="sw" id="swPauseVideo"><i></i></div>
+        <div>
+          <div class="tt">英语视频播放时暂停小树计分</div>
+          <div class="ds">默认关闭：视频领读期间小树照常按教室音量计分。打开后视频播放时暂停计分（也不弹太吵 / 偷懒提示）。</div>
+        </div>
+      </div>
       <div class="hr"></div>
 
       <div class="slide"><label>音量目标值</label><input type="range" id="sTarget" min="10" max="95" step="1"><span class="v" id="vTarget">41</span></div>

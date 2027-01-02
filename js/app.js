@@ -67,7 +67,7 @@ const DEFAULT_NAMES = [
   "叶圣杰","范可歆","陈艺琳","管思彤","章乐祺","祁贝婷","张佳欣","邹政凌","马雪菲","周琳涵",
   "李明轩","郑刘婧瑶","朱旗旗","詹皓皓","叶思彤","陈翔"
 ];
-const DEFAULT_SETTINGS = { target:41, quiet:45, sens:55, cls:"", sound:true };
+const DEFAULT_SETTINGS = { target:41, quiet:45, sens:55, cls:"", sound:true, pauseVideoScore:false };
 
 let students = store.get(LS.students, null);
 if (!students || !students.length) { students = DEFAULT_NAMES.slice(); store.set(LS.students, students); }
@@ -1762,6 +1762,14 @@ $('#swLowLat').onclick = ()=>{
     App.toast('已切换采集模式，下次开启麦克风时生效', 'warm');
   }
 };
+/* 英语视频播放时是否暂停小树计分（默认关闭：视频领读期间照常计分） */
+$('#swPauseVideo').onclick = ()=>{
+  settings.pauseVideoScore = !settings.pauseVideoScore;
+  store.set(LS.settings, settings);
+  $('#swPauseVideo').classList.toggle('on', !!settings.pauseVideoScore);
+  if(window.EnglishVideo && EnglishVideo.sync) EnglishVideo.sync();
+  App.toast(settings.pauseVideoScore ? '视频播放时将暂停小树计分' : '视频播放时小树照常计分', 'cool');
+};
 $('#sTarget').oninput = e=>{ $('#vTarget').textContent = e.target.value; };
 $('#sTarget').onchange = e=>{ settings.target = +e.target.value; store.set(LS.settings, settings); };
 $('#sQuiet').oninput = e=>{ $('#vQuiet').textContent = e.target.value; };
@@ -1774,6 +1782,7 @@ $('#sensRange').oninput = e=>{ $('#sensVal').textContent = e.target.value; };
 function syncSettings(){
   $('#swSound').classList.toggle('on', !!settings.sound);
   $('#swLowLat').classList.toggle('on', micRawMode);
+  $('#swPauseVideo').classList.toggle('on', !!settings.pauseVideoScore);
   $('#sTarget').value = settings.target; $('#vTarget').textContent = settings.target;
   $('#sQuiet').value = settings.quiet;   $('#vQuiet').textContent = settings.quiet;
   $('#sSens').value = settings.sens;     $('#vSens').textContent = settings.sens;
@@ -1821,7 +1830,9 @@ function loop(ts){
     $('#markT').style.left = tgt+'%';
     $('#readT').textContent = '音量 '+Math.round(vol)+' · '+ (db>-89? Math.round(db)+' dB':'-- dB') +' · 目标 '+tgt
       + (mic.on ? ' · 延迟 '+mic.latencyMs+'ms' : '');
-    $('#pillT').textContent = mic.on ? '正在采集' : '麦克风已关闭';
+    $('#pillT').textContent = (window.EnglishVideo && EnglishVideo.playing)
+      ? (settings.pauseVideoScore ? '视频领读 · 暂停计分' : '视频领读 · 照常计分')
+      : (mic.on ? '正在采集' : '麦克风已关闭');
     $('#pillT').className = 'pill ' + (mic.on?'on':'off');
     $('#micTreeTxt').textContent = mic.on ? '关闭麦克风' : '开启麦克风';
     $('#micTree').classList.toggle('live', mic.on);
@@ -1849,19 +1860,22 @@ function loop(ts){
     // tree growth —— 只在「已点开始早读」时累积
     // 判定用「本秒内最响的有效读数」—— 短暂达标也算数，
     // 但纯嘶吼（>90）不计入（防止靠吼叫刷分）。
+    const vPlaying = !!(window.EnglishVideo && EnglishVideo.playing);
+    // 默认视频领读期间照常计分；只有设置里打开「视频播放时暂停计分」才暂停
+    const vPause = vPlaying && !!settings.pauseVideoScore;
     const hitVol = mic.on ? secValid : vol;
-    if(treeState.running && !(window.EnglishVideo && EnglishVideo.playing) && hitVol>=tgt && hitVol<=90){
+    if(treeState.running && !vPause && hitVol>=tgt && hitVol<=90){
       treeState.pts++; treeState.hold++;
       if(treeState.hold%5===0) treeParticlesSpawn(4,'#ffd75e');
       if(treeState.hold%3===0) playSfx('grow');
       if(treeState.hold===60){ rainbow = 220; playSfx('reward'); showBubble($('#treeBubble'),'连续达标 1 分钟！彩虹出现啦 🌈','cool',2600); }
       if(treeState.pts===150){ playSfx('reward'); showBubble($('#treeBubble'),'太棒啦！小树开花结果了 🎉','cool',3600); }
-    } else if(!(window.EnglishVideo && EnglishVideo.playing)) {
+    } else if(!vPause) {
       if(treeState.hold>0) treeState.hold = Math.max(0, treeState.hold-2);
     }
-    if(!(window.EnglishVideo && EnglishVideo.playing) && vol>90 && ts-treeLastBubble>3000){
+    if(!vPlaying && vol>90 && ts-treeLastBubble>3000){
       treeLastBubble = ts; showBubble($('#treeBubble'),'声音太吵哦，小树被吓到了！','hot',2400); playSfx('warn');
-    } else if(!(window.EnglishVideo && EnglishVideo.playing) && vol<tgt-6 && vol>0 && ts-treeLastBubble>4200){
+    } else if(!vPlaying && vol<tgt-6 && vol>0 && ts-treeLastBubble>4200){
       treeLastBubble = ts; showBubble($('#treeBubble'),'偷懒哦，大声读起来！','warm',2400);
     }
     store.set(LS.tree, treeState);

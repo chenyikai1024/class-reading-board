@@ -11,15 +11,22 @@
   const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); };
   const videoPlaying = () => !!(window.EnglishVideo && EnglishVideo.playing);
 
+  function pauseOn(){ return !!(typeof settings !== 'undefined' && settings.pauseVideoScore); }
   function sync(){
     state.playing = state.open && !video.paused && !video.ended && video.readyState > 2;
     mask.classList.toggle('playing', state.playing);
     $('#evPlay').textContent = video.paused ? '▶ 播放' : '⏸ 暂停';
     $('#evTime').textContent = fmt(video.currentTime) + ' / ' + fmt(video.duration);
     $('#evProgress').value = video.duration ? Math.round(video.currentTime / video.duration * 1000) : 0;
+    const paused = state.playing && pauseOn();
+    const sc = document.querySelector('.ev-score');
+    if(sc) sc.textContent = pauseOn() ? '领读视频播放期间，小树暂停计分' : '领读视频播放期间，小树照常计分';
     const pill = $('#pillT');
-    if(pill && state.open) pill.textContent = state.playing ? '视频领读 · 暂停计分' : '视频已暂停';
+    if(pill && state.open) pill.textContent = state.playing
+      ? (paused ? '视频领读 · 暂停计分' : '视频领读 · 照常计分')
+      : '视频已暂停';
   }
+  state.sync = sync;
 
   /* ---------- 网页内可拖动 / 可调大小的小窗 ---------- */
   const POS_KEY = 'evWinRect';
